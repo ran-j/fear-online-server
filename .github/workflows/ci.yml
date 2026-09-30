@@ -1,25 +1,71 @@
-name: Continuous Integration Testing
+name: Test and publish Docker image
 
 on:
-  pull_request:
-    branches:
-      - "production"
   push:
-    branches:
-      - "production"
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  unit-tests:
+  test:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        go: [ '1.17' ]
-    name: Test with go ${{ matrix.go }}
+    defaults:
+      run:
+        working-directory: server
     steps:
-    - uses: actions/checkout@v2
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Test
+        run: go test -mod=readonly ./...
 
-    - name: Setup go
-      uses: actions/setup-go@v2
-      with:
-        go-version: ${{ matrix.go }}
-    - run: go test -mod=readonly -v ./...
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v4
+      - name: Image tags and labels
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=ref,event=tag
+            type=ref,event=pr
+            type=sha
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and publish
+        uses: docker/build-push-action@v7
+        with:
+          context: ./server
+          file: ./server/docker/Dockerfile
+          target: release
+          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
