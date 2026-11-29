@@ -9,7 +9,7 @@ import (
 )
 
 func TestProudStringRoundTrip(t *testing.T) {
-	for _, value := range []string{"", "76561198114269084", "Player69084", "áé走"} {
+	for _, value := range []string{"", "76561198000100001", "Player69084", "áé走"} {
 		encoded := proudnet.WriteProudString(nil, value)
 		decoded, next, err := proudnet.ReadProudString(encoded, 0)
 		assert.NoError(t, err, value)
@@ -20,7 +20,7 @@ func TestProudStringRoundTrip(t *testing.T) {
 
 func TestReadProudStringTwoInARow(t *testing.T) {
 	buf := proudnet.WriteProudString(nil, "code123")
-	buf = proudnet.WriteProudString(buf, "76561198114269084")
+	buf = proudnet.WriteProudString(buf, "76561198000100001")
 
 	first, next, err := proudnet.ReadProudString(buf, 0)
 	assert.NoError(t, err)
@@ -28,5 +28,5 @@ func TestReadProudStringTwoInARow(t *testing.T) {
 
 	second, _, err := proudnet.ReadProudString(buf, next)
 	assert.NoError(t, err)
-	assert.Equal(t, "76561198114269084", second)
+	assert.Equal(t, "76561198000100001", second)
 }

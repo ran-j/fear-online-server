@@ -1,7 +1,11 @@
 package launcher
 
 import (
+	"errors"
+	"io/fs"
+	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"unicode/utf16"
 
@@ -18,7 +22,8 @@ const (
 )
 
 func (h *Handler) PatchFile(c *fiber.Ctx) error {
-	requested := strings.ToLower(path.Base(c.Params("*")))
+	relativePath := c.Params("*")
+	requested := strings.ToLower(path.Base(relativePath))
 	switch requested {
 	case "config.xml", "config_t.xml":
 		return h.ConfigXML(c)
@@ -33,10 +38,19 @@ func (h *Handler) PatchFile(c *fiber.Ctx) error {
 	case "langbanner.csv":
 		return c.Type("txt").SendString(langBannerCSV)
 	}
-	return h.sendPatchAsset(c, path.Join("public/LivePatch", c.Params("*")), "")
+	// The Windows launcher can request packages using the installed file's casing.
+	const packagePrefix = "clientfear/prerequisite/"
+	lowerPath := strings.ToLower(path.Clean(relativePath))
+	if strings.HasPrefix(lowerPath, packagePrefix) && strings.HasSuffix(lowerPath, ".pd") {
+		return h.sendPatchAsset(c, "public/LivePatch/ClientFear/Prerequisite/"+strings.TrimPrefix(lowerPath, packagePrefix), "application/octet-stream")
+	}
+	return h.sendPatchAsset(c, path.Join("public/LivePatch", relativePath), "")
 }
 
 func (h *Handler) sendPatchAsset(c *fiber.Ctx, name, contentType string) error {
+	if handled, err := h.sendPatchOverlay(c, name, contentType); handled {
+		return err
+	}
 	data, err := assets.FS.ReadFile(name)
 	if err != nil {
 		h.logger.Info("launcher patch file not found: " + name)
@@ -46,6 +60,38 @@ func (h *Handler) sendPatchAsset(c *fiber.Ctx, name, contentType string) error {
 		c.Set(fiber.HeaderContentType, contentType)
 	}
 	return c.Send(data)
+}
+
+func (h *Handler) sendPatchOverlay(c *fiber.Ctx, name, contentType string) (bool, error) {
+	if h.config == nil || h.config.PatchOverlayDir == "" {
+		return false, nil
+	}
+	rel := strings.TrimPrefix(name, "public/LivePatch/")
+	isPackage := strings.HasPrefix(rel, "ClientFear/Prerequisite/") && strings.HasSuffix(rel, ".pd")
+	if rel != "PrerequisiteList.xml" && !isPackage {
+		return false, nil
+	}
+	if !fs.ValidPath(rel) || strings.ContainsAny(rel, `\:`) {
+		return true, c.SendStatus(fiber.StatusNotFound)
+	}
+
+	file, err := os.Open(filepath.Join(h.config.PatchOverlayDir, filepath.FromSlash(rel)))
+	if errors.Is(err, fs.ErrNotExist) && isPackage {
+		return false, nil
+	}
+	if err != nil {
+		h.logger.Error("failed to open launcher overlay file " + rel)
+		return true, c.SendStatus(fiber.StatusInternalServerError)
+	}
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() || int64(int(info.Size())) != info.Size() {
+		_ = file.Close()
+		h.logger.Error("invalid launcher overlay file " + rel)
+		return true, c.SendStatus(fiber.StatusInternalServerError)
+	}
+	c.Set(fiber.HeaderContentType, contentType)
+	// Fiber owns and closes the stream after writing the response.
+	return true, c.SendStream(file, int(info.Size()))
 }
 
 func sendUTF16XML(c *fiber.Ctx, xml string) error {

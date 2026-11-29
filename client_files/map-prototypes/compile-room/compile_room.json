@@ -1,0 +1,165 @@
+{
+  "title": "Compile Room",
+  "objects": [
+    {
+      "name": "Floor",
+      "kind": "floor",
+      "x": -1032,
+      "y": -32,
+      "z": -732,
+      "width": 2064,
+      "height": 32,
+      "depth": 1464
+    },
+    {
+      "name": "Ceiling",
+      "kind": "ceiling",
+      "x": -1032,
+      "y": 420,
+      "z": -732,
+      "width": 2064,
+      "height": 32,
+      "depth": 1464
+    },
+    {
+      "name": "WestWall",
+      "kind": "wall",
+      "x": -1032,
+      "y": 0,
+      "z": -732,
+      "width": 32,
+      "height": 420,
+      "depth": 1464
+    },
+    {
+      "name": "EastWall",
+      "kind": "wall",
+      "x": 1000,
+      "y": 0,
+      "z": -732,
+      "width": 32,
+      "height": 420,
+      "depth": 1464
+    },
+    {
+      "name": "SouthWall",
+      "kind": "wall",
+      "x": -1000,
+      "y": 0,
+      "z": -732,
+      "width": 2000,
+      "height": 420,
+      "depth": 32
+    },
+    {
+      "name": "NorthWall",
+      "kind": "wall",
+      "x": -1000,
+      "y": 0,
+      "z": 700,
+      "width": 2000,
+      "height": 420,
+      "depth": 32
+    },
+    {
+      "name": "SouthCover",
+      "kind": "cover",
+      "x": -125,
+      "y": 0,
+      "z": -372,
+      "width": 250,
+      "height": 132,
+      "depth": 182
+    },
+    {
+      "name": "NorthCover",
+      "kind": "cover",
+      "x": -125,
+      "y": 0,
+      "z": 190,
+      "width": 250,
+      "height": 132,
+      "depth": 182
+    },
+    {
+      "name": "RoomLight01",
+      "x": -500,
+      "y": 350,
+      "z": 0,
+      "kind": "light",
+      "radius": 1000
+    },
+    {
+      "name": "RoomLight02",
+      "x": 500,
+      "y": 350,
+      "z": 0,
+      "kind": "light",
+      "radius": 1000
+    },
+    {
+      "name": "SpawnWest01",
+      "x": -790,
+      "y": 64,
+      "z": -380,
+      "kind": "team1",
+      "yaw": 90
+    },
+    {
+      "name": "SpawnWest02",
+      "x": -790,
+      "y": 64,
+      "z": 380,
+      "kind": "team1",
+      "yaw": 90
+    },
+    {
+      "name": "SpawnEast01",
+      "x": 790,
+      "y": 64,
+      "z": -380,
+      "kind": "team2",
+      "yaw": -90
+    },
+    {
+      "name": "SpawnEast02",
+      "x": 790,
+      "y": 64,
+      "z": 380,
+      "kind": "team2",
+      "yaw": -90
+    },
+    {
+      "name": "SpawnNeutral01",
+      "x": -420,
+      "y": 64,
+      "z": -480,
+      "kind": "ffa",
+      "yaw": 0
+    },
+    {
+      "name": "SpawnNeutral02",
+      "x": 420,
+      "y": 64,
+      "z": -480,
+      "kind": "ffa",
+      "yaw": 0
+    },
+    {
+      "name": "SpawnNeutral03",
+      "x": -420,
+      "y": 64,
+      "z": 480,
+      "kind": "ffa",
+      "yaw": 180
+    },
+    {
+      "name": "SpawnNeutral04",
+      "x": 420,
+      "y": 64,
+      "z": 480,
+      "kind": "ffa",
+      "yaw": 180
+    }
+  ]
+}

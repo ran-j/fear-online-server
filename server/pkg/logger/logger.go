@@ -120,7 +120,7 @@ func (logger Logger) Log(message string, logLevel LogLevelEnum, logMessageOption
 	if err != nil {
 		fmt.Println(err)
 	}
-	fmt.Print(formattedMessage)
+	fmt.Println(formattedMessage)
 }
 
 func (logger Logger) Emergency(message string) {

@@ -1,6 +1,8 @@
 # ZNetwork.dll — a logging proxy over the real ZNetwork_orig.dll.
 add_library(znetwork_stub SHARED
     proxy.c
+    engine_adapter.c
+    fast_udp.c
     forwards.h
 )
 

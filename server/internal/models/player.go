@@ -5,6 +5,8 @@ import "time"
 type Player struct {
 	SteamID string `bson:"_id" json:"steamId"`
 	Name    string `bson:"name" json:"name"`
+	// RankState backs the profile's rank arrow (change since the day began).
+	RankState RankState `bson:"rank_state,omitempty" json:"rankState,omitempty"`
 
 	// Progression. Exp is the source of truth; Level is resolved from it via ClassInfo.csv
 	Exp   uint64 `bson:"exp" json:"exp"`
@@ -18,6 +20,10 @@ type Player struct {
 	Loadout     Loadout         `bson:"loadout" json:"loadout"`
 	Attachments Attachments     `bson:"attachments" json:"attachments"`
 	Records     Records         `bson:"records" json:"records"`
+	Progress    Progress        `bson:"progress" json:"progress"`
+	Silenced    bool            `bson:"silenced,omitempty" json:"silenced,omitempty"`
+	Banned      bool            `bson:"banned,omitempty" json:"banned,omitempty"`
+	BanInfo     *Ban            `bson:"ban,omitempty" json:"ban,omitempty"`
 	ClanName    string          `bson:"clan_name,omitempty" json:"clanName,omitempty"`
 
 	Friends        []Friend        `bson:"friends,omitempty" json:"friends,omitempty"`

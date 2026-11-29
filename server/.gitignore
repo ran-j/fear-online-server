@@ -53,3 +53,6 @@ dlls_stubs/build/
 *.lib
 *.exp
 *.obj
+
+# Let's Encrypt certificates and private keys (ACME_CACHE_DIR)
+certs/

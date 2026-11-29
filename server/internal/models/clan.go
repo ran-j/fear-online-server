@@ -14,7 +14,13 @@ type Clan struct {
 	Members    []ClanMember    `bson:"members" json:"members"`
 	Applicants []ClanApplicant `bson:"applicants,omitempty" json:"applicants,omitempty"`
 	Records    ClanRecord      `bson:"records" json:"records"`
-	CreatedAt  time.Time       `bson:"created_at" json:"createdAt"`
+	// RankState backs the clan ladder arrow (change since the day began).
+	RankState RankState `bson:"rank_state,omitempty" json:"rankState,omitempty"`
+	CreatedAt time.Time `bson:"created_at" json:"createdAt"`
+
+	// Notice and Intro are the clan page's two text boxes.
+	Notice string `bson:"notice,omitempty" json:"notice,omitempty"`
+	Intro  string `bson:"intro,omitempty" json:"intro,omitempty"`
 }
 
 type ClanApplicant struct {

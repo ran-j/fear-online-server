@@ -126,3 +126,55 @@ func (r *MemoryClanRepository) update(name string, apply func(*models.Clan)) err
 	r.clans[name] = clan
 	return nil
 }
+
+func (r *MemoryClanRepository) SaveText(_ context.Context, name, field, text string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	clan, ok := r.clans[name]
+	if !ok {
+		return nil
+	}
+	switch field {
+	case "notice":
+		clan.Notice = text
+	case "intro":
+		clan.Intro = text
+	}
+	r.clans[name] = clan
+	return nil
+}
+
+func addClanRecord(dst *models.ClanRecord, add models.ClanRecord) {
+	dst.Win += add.Win
+	dst.Draw += add.Draw
+	dst.Lose += add.Lose
+	dst.Kill += add.Kill
+	dst.Death += add.Death
+}
+
+func (r *MemoryClanRepository) AddRecord(_ context.Context, name, steamID string, add models.ClanRecord) error {
+	return r.update(name, func(clan *models.Clan) {
+		addClanRecord(&clan.Records, add)
+		for i := range clan.Members {
+			if clan.Members[i].SteamID == steamID {
+				addClanRecord(&clan.Members[i].Records, add)
+			}
+		}
+	})
+}
+
+func (r *MemoryClanRepository) RankByWins(_ context.Context, wins int32) (int64, int64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var ahead int64
+	for _, clan := range r.clans {
+		if clan.Records.Win > wins {
+			ahead++
+		}
+	}
+	return ahead, int64(len(r.clans)), nil
+}
+
+func (r *MemoryClanRepository) SetRankState(_ context.Context, name string, state models.RankState) error {
+	return r.update(name, func(clan *models.Clan) { clan.RankState = state })
+}

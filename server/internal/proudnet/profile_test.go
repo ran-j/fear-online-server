@@ -6,15 +6,15 @@ import "testing"
 // what a constant character id did.
 func TestCharacterID(t *testing.T) {
 	t.Run("a SteamID64 yields its account number", func(t *testing.T) {
-		// 76561198114269084 - 76561197960265728
-		if got := characterID("76561198114269084"); got != 154003356 {
-			t.Fatalf("account number is %d, want 154003356", got)
+		// 76561198000100001 - 76561197960265728
+		if got := characterID("76561198000100001"); got != 39834273 {
+			t.Fatalf("account number is %d, want 39834273", got)
 		}
 	})
 
 	t.Run("different accounts never share an id", func(t *testing.T) {
-		first := characterID("76561198114269084")
-		second := characterID("76561198114269085")
+		first := characterID("76561198000100001")
+		second := characterID("76561198000100002")
 
 		if first == second {
 			t.Fatalf("two accounts both got id %d", first)
@@ -22,7 +22,7 @@ func TestCharacterID(t *testing.T) {
 	})
 
 	t.Run("the same account is stable across calls", func(t *testing.T) {
-		if characterID("76561198114269084") != characterID("76561198114269084") {
+		if characterID("76561198000100001") != characterID("76561198000100001") {
 			t.Fatal("the same account got two different ids")
 		}
 	})

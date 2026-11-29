@@ -31,6 +31,8 @@ type AppConfig struct {
 	MongoDatabase   string `env:"MONGODB_DATABASE"`
 	StartingPoint   uint64 `env:"STARTING_POINT"`
 	StartingCash    uint64 `env:"STARTING_CASH"`
+	PatchOverlayDir string `env:"PATCH_OVERLAY_DIR"`
+	ImportFEAR2Maps bool   `env:"IMPORT_FEAR2_MAPS"`
 }
 
 func (appConfig AppConfig) IsDevelopmentEnvironment() bool {
@@ -94,5 +96,7 @@ func Load() (*AppConfig, error) {
 	config.MongoDatabase = GetEnvStringOr("MONGODB_DATABASE", "fear_online")
 	config.StartingPoint = GetEnvUint64Or("STARTING_POINT", 50000)
 	config.StartingCash = GetEnvUint64Or("STARTING_CASH", 50000)
+	config.PatchOverlayDir = GetEnvString("PATCH_OVERLAY_DIR")
+	config.ImportFEAR2Maps = GetEnvString("IMPORT_FEAR2_MAPS") == "1"
 	return &config, config.Validate()
 }

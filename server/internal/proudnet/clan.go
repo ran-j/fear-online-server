@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"go-service-template/internal/catalog"
 	"go-service-template/internal/models"
 	"go-service-template/internal/services"
 	"go-service-template/pkg/logger"
@@ -43,7 +44,11 @@ type Clan struct {
 	players  *services.PlayerService
 	logger   logger.Interface
 	sessions *SessionRegistry
+	words    *catalog.WordFilter
 }
+
+// UseWordFilter makes clan renames refuse banned words.
+func (c *Clan) UseWordFilter(words *catalog.WordFilter) { c.words = words }
 
 func NewClan(clans *services.ClanService, players *services.PlayerService, logger logger.Interface) *Clan {
 	return &Clan{clans: clans, players: players, logger: logger}
@@ -51,6 +56,7 @@ func NewClan(clans *services.ClanService, players *services.PlayerService, logge
 
 func (c *Clan) Register(server *Server) {
 	c.sessions = server.Sessions()
+	server.Handle(rmiRequestClanOpen, c.open)
 	server.Handle(rmiRequestSearchClanName, c.searchName)
 	server.Handle(rmiRequestCheckClanName, c.checkName)
 	server.Handle(rmiRequestCreateClan, c.create)
@@ -58,13 +64,12 @@ func (c *Clan) Register(server *Server) {
 	server.Handle(rmiRequestClanChat, c.chat)
 	c.registerActions(server)
 	c.registerMark(server)
+	c.registerRename(server)
+	c.registerExtras(server)
 
-	// Still unmapped. The general chat block (0x9471-0x9474) is logged rather
-	// than answered so the next message reveals its body.
+	// The client's GM notice sender is an empty stub, so 0x9474 never arrives
+	// from a stock client; anything that does is only logged.
 	for _, id := range []uint16{
-		rmiRequestSearchClanMaster,
-		rmiRequestChangeClanName,
-		rmiRequestLoginClanRecord,
 		rmiRequestChatNotice,
 	} {
 		id := id
@@ -82,7 +87,7 @@ func (c *Clan) create(session *Session, msg Message) error {
 	}
 	mark, markExtra, ok := parseClanMark(msg.Body)
 	if !ok {
-		return session.SendPlain(Message{ID: rmiAnswerCreateFail})
+		return session.SendPlain(Message{ID: rmiAnswerCreateFail, Body: appendUint32(nil, reasonBadMark)})
 	}
 
 	name, _, err := ReadProudString(msg.Body, clanMarkSize)
@@ -95,7 +100,7 @@ func (c *Clan) create(session *Session, msg Message) error {
 	clan, err := c.clans.Create(ctx, player.SteamID, player.Name, name, mark, markExtra)
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: create rejected %q: %v", name, err))
-		return session.SendPlain(Message{ID: rmiAnswerCreateFail})
+		return failWith(session, rmiAnswerCreateFail, err)
 	}
 	if joined, ok := resolvePlayer(session); ok {
 		joined.ClanName = name
@@ -128,7 +133,7 @@ func (c *Clan) requestJoin(session *Session, msg Message) error {
 	name, _, err := ReadProudString(msg.Body, 0)
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: malformed join body=%x: %v", msg.Body, err))
-		return session.SendPlain(Message{ID: rmiAnswerJoinFail})
+		return failWith(session, rmiAnswerJoinFail, err)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -136,7 +141,7 @@ func (c *Clan) requestJoin(session *Session, msg Message) error {
 	clan, err := c.clans.RequestJoin(ctx, player, strings.TrimSpace(name))
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: join %q rejected for %s: %v", name, player.Name, err))
-		return session.SendPlain(Message{ID: rmiAnswerJoinFail})
+		return failWith(session, rmiAnswerJoinFail, err)
 	}
 
 	c.logger.Info(fmt.Sprintf("clan: %s applied to %q (%d pending)", player.Name, clan.Name, len(clan.Applicants)))
@@ -180,7 +185,7 @@ func (c *Clan) searchName(session *Session, msg Message) error {
 	name, _, err := ReadProudString(msg.Body, 0)
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: malformed search body=%x: %v", msg.Body, err))
-		return session.SendPlain(Message{ID: rmiAnswerSearchNameFail})
+		return failWith(session, rmiAnswerSearchNameFail, err)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -188,7 +193,7 @@ func (c *Clan) searchName(session *Session, msg Message) error {
 	clans, err := c.clans.Search(ctx, strings.TrimSpace(name))
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: search %q failed: %v", name, err))
-		return session.SendPlain(Message{ID: rmiAnswerSearchNameFail})
+		return failWith(session, rmiAnswerSearchNameFail, err)
 	}
 
 	c.logger.Info(fmt.Sprintf("clan: search %q returned %d result(s)", name, len(clans)))
@@ -210,10 +215,11 @@ func (c *Clan) checkName(session *Session, msg Message) error {
 
 	if !available {
 		c.logger.Info("clan: name taken " + name)
-		return session.SendPlain(Message{ID: rmiAnswerCheckNameFail})
+		return session.SendPlain(Message{ID: rmiAnswerCheckNameFail, Body: appendUint32(nil, reasonClanNameTaken)})
 	}
 	c.logger.Info("clan: name available " + name)
-	return session.SendPlain(Message{ID: rmiAnswerCheckNameOK})
+	// AnswerCheckNameSuccess carries the checked name back ([str]).
+	return session.SendPlain(Message{ID: rmiAnswerCheckNameOK, Body: WriteProudString(nil, name)})
 }
 
 // notifyUserClanInfoRow builds NotifyUserClanInfo (0xA074):
@@ -246,6 +252,30 @@ func appendClanMark(dst []byte, clan models.Clan) []byte {
 		dst = appendUint16(dst, uint16(value))
 	}
 	return appendUint16(dst, clan.MarkExtra)
+}
+
+// Opening the clan page (ClanC2S::RequestOpenState 0xA412 -> 0xA607) also
+// sends NotifyCurrentClanList 0xA650 [Clan::Info]...: the clan search panel's
+// default list (DISPLAY_CURRENT_CLAN), which the menu copies through
+// Menu.GetCurrentClanInfo when the panel opens. Nothing else fills it, so
+// without it the panel was empty until the player searched.
+const (
+	rmiRequestClanOpen       uint16 = 0xA412
+	rmiAnswerClanOpenOK      uint16 = 0xA607
+	rmiNotifyCurrentClanList uint16 = 0xA650
+)
+
+func (c *Clan) open(session *Session, _ Message) error {
+	if c.clans != nil {
+		ctx, cancel := c.context()
+		defer cancel()
+		if clans, err := c.clans.Current(ctx); err != nil {
+			c.logger.Error(fmt.Sprintf("clan: current clan list: %v", err))
+		} else if err := session.SendPlain(Message{ID: rmiNotifyCurrentClanList, Body: clanInfoList(clans)}); err != nil {
+			return err
+		}
+	}
+	return session.SendPlain(Message{ID: rmiAnswerClanOpenOK})
 }
 
 func clanInfoList(clans []models.Clan) []byte {
@@ -286,8 +316,8 @@ func appendClanInfo(dst []byte, clan models.Clan) []byte {
 	dst = append(dst, makeClanMemberCounts(clan).row()...)
 
 	// Notice and introduction strings.
-	dst = WriteProudString(dst, "")
-	dst = WriteProudString(dst, "")
+	dst = WriteProudString(dst, clan.Notice)
+	dst = WriteProudString(dst, clan.Intro)
 
 	created := clan.CreatedAt.UTC()
 	if created.IsZero() {

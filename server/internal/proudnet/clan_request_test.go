@@ -3,22 +3,23 @@ package proudnet
 import (
 	"bytes"
 	"testing"
+	"time"
 
 	"go-service-template/internal/models"
 )
 
-func TestAppendRequestClanInfoPacksMarkAsymmetrically(t *testing.T) {
-	clan := models.Clan{Name: "ABC", Mark: [3]int32{0x1234, 0x56, 0x78}}
+func TestAppendRequestClanInfoCarriesTheApplicationDate(t *testing.T) {
+	applied := time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC)
+	clan := models.Clan{Name: "ABC", Applicants: []models.ClanApplicant{{SteamID: "7", AppliedAt: applied}}}
 
-	got := appendRequestClanInfo(nil, clan)
+	got := appendRequestClanInfo(nil, clan, "7")
 
 	want := []byte{
 		0x03,
 		'A', 0, 'B', 0, 'C', 0,
 	}
-	want = appendUint32(want, clanWireID(clan.Name))
-	// mark0 keeps 16 bits, mark1 and mark2 one byte each.
-	want = appendUint32(want, 0x78561234)
+	// Clan::Date: u16 year, u8 month, u8 day.
+	want = append(appendUint16(want, 2026), 11, 19)
 
 	if !bytes.Equal(got, want) {
 		t.Fatalf("SendRequestClanInfo body = %x, want %x", got, want)

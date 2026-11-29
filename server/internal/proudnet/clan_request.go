@@ -1,6 +1,10 @@
 package proudnet
 
-import "go-service-template/internal/models"
+import (
+	"time"
+
+	"go-service-template/internal/models"
+)
 
 const (
 	rmiSendRequestList      uint16 = 0xA616
@@ -55,10 +59,20 @@ func notifyDeleteClanRequest(session *Session, applicantID uint16) error {
 	return session.SendPlain(Message{ID: rmiNotifyDeleteRequest, Body: appendUint16(nil, applicantID)})
 }
 
-func appendRequestClanInfo(dst []byte, clan models.Clan) []byte {
+// appendRequestClanInfo is SendRequestClanInfo 0xA60D, the clan the player
+// has applied to: [str name][Clan::Date u16 year, u8 month, u8 day] — the day
+// they applied (ZNetwork reads it with the Clan::Date reader sub_100CA480).
+// It used to carry a clan id and the mark, which the client read as a date.
+func appendRequestClanInfo(dst []byte, clan models.Clan, steamID string) []byte {
 	dst = WriteProudString(dst, clan.Name)
-	dst = appendUint32(dst, clanWireID(clan.Name))
-	return appendUint32(dst, packClanMark(clan))
+	applied := time.Now().UTC()
+	for _, a := range clan.Applicants {
+		if a.SteamID == steamID && !a.AppliedAt.IsZero() {
+			applied = a.AppliedAt.UTC()
+		}
+	}
+	dst = appendUint16(dst, uint16(applied.Year()))
+	return append(dst, byte(applied.Month()), byte(applied.Day()))
 }
 
 func packClanMark(clan models.Clan) uint32 {
@@ -76,7 +90,8 @@ func packClanMark(clan models.Clan) uint32 {
 }
 
 func sendRequestClanInfo(session *Session, clan models.Clan) error {
-	return session.SendPlain(Message{ID: rmiSendRequestClanInfo, Body: appendRequestClanInfo(nil, clan)})
+	player, _ := resolvePlayer(session)
+	return session.SendPlain(Message{ID: rmiSendRequestClanInfo, Body: appendRequestClanInfo(nil, clan, player.SteamID)})
 }
 
 func sendClearRequestInfo(session *Session) error {

@@ -20,3 +20,4 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/dist")
 
 add_subdirectory(zlauncher_stub)
 add_subdirectory(znetwork_stub)
+add_subdirectory(x3_stub)

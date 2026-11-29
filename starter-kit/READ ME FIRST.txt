@@ -1,0 +1,158 @@
+F.E.A.R. ONLINE - COMMUNITY SERVER - STARTER KIT
+================================================
+
+YOU NEED
+  - Windows 10 or 11
+  - Steam, logged in to your account
+  - About 15 GB free disk space
+
+THE EASY WAY
+  1. Double-click "FEAR-Online-Setup.bat".
+  2. Do what it says. It will:
+       - start Steam
+       - add F.E.A.R. Online to your Steam library and install it
+       - fix Steam getting stuck on "Installing..."
+       - put a "F.E.A.R. Online" shortcut on your desktop
+       - start the game
+  3. The first time, the launcher downloads the server's updates.
+     Let it finish, then press START.
+  You can run the .bat again at any time; it only fixes what is missing.
+
+WHAT IS IN THIS FOLDER
+  FEAR-Online-Setup.bat   the setup and fixes (start here)
+  setup-helper.ps1        copies game-files into the game (the .bat runs it)
+  CHECKSUMS.txt           SHA-256 of every file in game-files
+  game-files\             the community launcher files, laid out like the game folder:
+    Launcher.exe                 runs without admin rights (Steam Input reaches the game),
+                                 faster file checks, starts the game when ready
+    ZLauncher.dll                logs in through this server instead of the old publisher
+    FearLauncherChecks.dll       helper the faster file checks use
+    Launcher.ini                 launcher version
+    LauncherData\Config.xml      this server's address
+    LauncherData\Temp\...        the same files again (the launcher also runs from there)
+
+INSTALLING THE FILES BY HAND (instead of the .bat)
+  1. Close the launcher and the game.
+  2. In Steam: right-click F.E.A.R. Online > Manage > Browse local files.
+     That is the game folder (it has Launcher.exe in it).
+  3. Back up the files you will replace (Launcher.exe, ZLauncher.dll, Launcher.ini,
+     LauncherData\Config.xml and the same in LauncherData\Temp).
+  4. Copy EVERYTHING inside game-files into the game folder, keeping the folders,
+     and replace the files when Windows asks.
+  5. Start the game from Steam.
+  If the game is under C:\Program Files: right-click the game folder > Properties >
+  Security and give your user "Modify", or the launcher cannot save updates.
+  A Steam "Verify integrity of game files" puts the original files back:
+  run the .bat (or copy game-files) again after it.
+
+ALWAYS START THE GAME FROM STEAM
+  Use the desktop shortcut or PLAY in your Steam library.
+  Do NOT double-click Launcher.exe in the game folder: Steam then cannot log
+  you in and you get "Failed to connect the login server".
+  After a server update, close the game and start it again from Steam to get it.
+
+PROBLEMS AND FIXES
+  "Not available in your region" (Russia and some other countries)
+      The game was removed from the Steam store and was never sold in those
+      regions. Connect a VPN to another country (for example Germany), run the
+      .bat again so Steam adds the game to your library, then turn the VPN off.
+      You only need the VPN once; the server itself works from anywhere.
+
+  Steam says "Installing..." forever, or PLAY turns back into "Install"
+      Run the .bat (it installs the Visual C++ 2005 runtime Steam waits for and
+      answers Windows' administrator prompt). Then quit Steam completely
+      (Steam menu > Exit) and start it again.
+
+  "Failed to connect the login server"
+      You started Launcher.exe directly. Close it and start the game from Steam.
+      If it happens when starting from Steam: wait a minute and try again
+      (Steam's login service can be slow).
+
+  The game window does not appear / closes at once
+      - Start Steam as administrator once (right-click Steam > Run as
+        administrator) and press PLAY.
+      - Check Windows Security > Protection history: if it blocked a file in the
+        F.E.A.R. Online folder, allow it.
+
+  Crash or other bug
+      Send the newest *.dump.log and *.dmp from the FEAR_Online folder inside
+      the game folder (Steam > F.E.A.R. Online > Manage > Browse local files),
+      with what you were doing.
+
+
+F.E.A.R. ONLINE - СЕРВЕР СООБЩЕСТВА - НАБОР ДЛЯ НАЧАЛА
+=====================================================
+
+НУЖНО
+  - Windows 10 или 11
+  - Steam, вы вошли в свой аккаунт
+  - Около 15 ГБ свободного места
+
+ПРОСТОЙ СПОСОБ
+  1. Запустите "FEAR-Online-Setup.bat" (двойной щелчок).
+  2. Следуйте указаниям. Файл:
+       - запустит Steam
+       - добавит F.E.A.R. Online в библиотеку Steam и установит игру
+       - исправит зависание Steam на "Установка..."
+       - создаст на рабочем столе ярлык "F.E.A.R. Online"
+       - запустит игру
+  3. В первый раз лаунчер скачает обновления сервера. Дождитесь окончания и
+     нажмите START.
+  Файл можно запускать снова в любой момент: он исправляет только то, чего
+  не хватает.
+
+ЧТО В ЭТОЙ ПАПКЕ
+  FEAR-Online-Setup.bat   установка и исправления (начните с него)
+  setup-helper.ps1        копирует game-files в папку игры (его запускает .bat)
+  CHECKSUMS.txt           SHA-256 всех файлов из game-files
+  game-files\             файлы лаунчера для сервера сообщества, как в папке игры:
+    Launcher.exe, ZLauncher.dll, FearLauncherChecks.dll, Launcher.ini,
+    LauncherData\Config.xml (адрес сервера) и то же в LauncherData\Temp
+
+УСТАНОВКА ФАЙЛОВ ВРУЧНУЮ (вместо .bat)
+  1. Закройте лаунчер и игру.
+  2. В Steam: правый щелчок по F.E.A.R. Online > Управление > Просмотреть
+     локальные файлы. Это папка игры (в ней есть Launcher.exe).
+  3. Сделайте копии заменяемых файлов.
+  4. Скопируйте ВСЁ содержимое game-files в папку игры с сохранением папок и
+     согласитесь на замену файлов.
+  5. Запускайте игру через Steam.
+  Если игра в C:\Program Files: правый щелчок по папке игры > Свойства >
+  Безопасность, дайте своему пользователю право "Изменение".
+  "Проверка целостности файлов" в Steam возвращает оригинальные файлы:
+  после неё снова запустите .bat (или скопируйте game-files).
+
+ЗАПУСКАЙТЕ ИГРУ ТОЛЬКО ЧЕРЕЗ STEAM
+  Ярлыком на рабочем столе или кнопкой "Играть" в библиотеке Steam.
+  НЕ запускайте Launcher.exe из папки игры напрямую: тогда Steam не может вас
+  авторизовать и появляется "Failed to connect the login server".
+  После обновления сервера закройте игру и снова запустите её через Steam.
+
+ПРОБЛЕМЫ И РЕШЕНИЯ
+  "Недоступно в вашем регионе" (Россия и некоторые другие страны)
+      Игру убрали из магазина Steam, а в этих регионах она не продавалась.
+      Подключите VPN другой страны (например, Германии), снова запустите .bat,
+      чтобы Steam добавил игру в библиотеку, затем выключите VPN. VPN нужен
+      только один раз; сам сервер работает из любой страны.
+
+  Steam бесконечно показывает "Установка...", или "Играть" снова становится
+  "Установить"
+      Запустите .bat (он установит Visual C++ 2005, которого ждёт Steam;
+      подтвердите запрос администратора). Затем полностью закройте Steam
+      (Steam > Выход) и запустите снова.
+
+  "Failed to connect the login server"
+      Вы запустили Launcher.exe напрямую. Закройте его и запустите игру через
+      Steam. Если ошибка при запуске через Steam: подождите минуту и
+      попробуйте снова.
+
+  Окно игры не появляется / сразу закрывается
+      - Один раз запустите Steam от имени администратора (правый щелчок по
+        Steam > Запуск от имени администратора) и нажмите "Играть".
+      - Проверьте "Безопасность Windows" > "Журнал защиты": если заблокирован
+        файл в папке F.E.A.R. Online, разрешите его.
+
+  Вылет или другая ошибка
+      Пришлите самые новые файлы *.dump.log и *.dmp из папки FEAR_Online в
+      папке игры (Steam > F.E.A.R. Online > Управление > Просмотреть локальные
+      файлы) и опишите, что вы делали.

@@ -12,6 +12,7 @@ MapIndex,MapMode,PlayNormal,PlayPve,User,UserMin,UserDefault,Time,TimeDefault,Ki
 206,2,1,0,8|12|16,2,16,3,3,0,0,0,0,3|5|7|9,3,TDM__Laboratory,Demolition,TDM__Laboratory,Demolition,5014,0,0,0,1,0,0,12060000,0,0,0,1
 213,2,1,0,8|12|16,2,16,3,3,0,0,0,0,3|5|7|9,3,TDM_Airport,Demolition,TDM_Airport,Demolition,5012,0,0,0,1,0,0,12130000,0,0,0,1
 603,6,1,0,5|6|7|8,2,8,3|5|7|10,5,0,0,0,0,1,1,FO_Ghost_1,Ghost,FO_Ghost_1,Ghost,9000,0,0,0,3,0,0,16030000,0,0,0,0
+618,6,1,0,5|6|7|8,2,8,3|5|7|10,5,0,0,0,0,1,1,TAM_Killhouse,Ghost,TAM_Killhouse,Ghost,9000,0,0,0,3,0,0,16030000,0,0,0,0
 103,1,1,0,8|12|16,2,16,10,15,1000,1000,0,0,1,1,TCP_EPA_TH_01,TeamControlPoint,TCP_EPA_TH_01,TeamControlPoint,8995,0,0,0,1,0,0,11030000,0,0,0,0
 704,7,0,1,4,2,4,10,10,0,0,0,0,4,4,PVE_Act01Ms02_E,PVETest,PVE_Act01Ms02_E,Scenario,8998,1,1,2,2,0,0,17040010,0,0,0,0
 705,7,0,1,4,2,4,10,10,0,0,0,0,4,4,PVE_Act01Ms02_N,PVETest,PVE_Act01Ms02_N,Scenario,8998,2,1,2,2,0,0,17050020,0,0,0,0
@@ -24,3 +25,49 @@ MapIndex,MapMode,PlayNormal,PlayPve,User,UserMin,UserDefault,Time,TimeDefault,Ki
 731,7,0,1,4,2,4,10,10,0,0,0,0,7,7,PVE_Runaway02_H,PVETest,PVE_Runaway02_H,Scenario,9002,3,1,2,2,0,0,17310030,0,0,0,0
 802,8,1,0,8|12|16,2,16,8|10|12|15,10,80|100|120|150,100,0,0,1,1,Rag_Town,Rag,Rag_Town,Rag,9004,0,0,0,1,1,0,18020000,0,0,0,0
 803,8,1,0,8|12|16,2,16,8|10|12|15,10,80|100|120|150,100,0,0,1,1,Rag_Retake,Rag,Rag_Retake,Rag,9004,0,0,0,1,1,0,18030000,0,0,0,0
+9213,9,1,0,16,2,16,10,10,50,50,0,0,1,1,TDM_Airport,DeathMatch,TDM_Airport,FreeForAll,5012,0,0,0,1,1,0,12130000,0,0,0,0
+9522,9,1,0,16,2,16,10,10,50,50,0,0,1,1,TAM_Mansion,DeathMatch,TAM_Mansion,FreeForAll,5021,0,0,0,1,1,0,15220000,0,0,0,0
+9531,9,1,0,16,2,16,10,10,50,50,0,0,1,1,TAM_Gore_Mansion,DeathMatch,TAM_Gore_Mansion,FreeForAll,0,0,0,0,1,1,0,15310000,0,0,0,0
+9204,9,1,0,16,2,16,10,10,50,50,0,0,1,1,TDM_PentHouse,DeathMatch,TDM_PentHouse,FreeForAll,5016,0,0,0,1,1,0,12040000,0,0,0,0
+9206,9,1,0,16,2,16,10,10,50,50,0,0,1,1,TDM__Laboratory,DeathMatch,TDM__Laboratory,FreeForAll,5014,0,0,0,1,1,0,12060000,0,0,0,0
+9802,9,1,0,16,2,16,10,10,50,50,0,0,1,1,Rag_Town,DeathMatch,Rag_Town,FreeForAll,9004,0,0,0,1,1,0,18020000,0,0,0,0
+9803,9,1,0,16,2,16,10,10,50,50,0,0,1,1,Rag_Retake,DeathMatch,Rag_Retake,FreeForAll,9004,0,0,0,1,1,0,18030000,0,0,0,0
+540,5,1,0,8|12|16,2,16,8|10|12|15,10,80|100|120|150,100,0,0,1,1,TAM_FullTilt,TeamDeathMatch,FullTilt,TeamDeathMatch,9900,0,0,0,1,1,0,0,0,0,0,0
+9540,9,1,0,16,2,16,10,10,50,50,0,0,1,1,TAM_FullTilt,DeathMatch,FullTilt,FreeForAll,9900,0,0,0,1,1,0,0,0,0,0,0
+541,5,1,0,8|12|16,2,16,8|10|12|15,10,80|100|120|150,100,0,0,1,1,FEAR2_Recess_Origin,TeamDeathMatch,Recess,TeamDeathMatch,9901,0,0,0,1,1,0,0,0,0,0,0
+9541,9,1,0,16,2,16,10,10,50,50,0,0,1,1,FEAR2_Recess_Origin,DeathMatch,Recess,FreeForAll,9901,0,0,0,1,1,0,0,0,0,0,0
+542,5,1,0,8|12|16,2,16,8|10|12|15,10,80|100|120|150,100,0,0,1,1,FEAR2_Cockroach_DLC,TeamDeathMatch,Cockroach,TeamDeathMatch,9902,0,0,0,1,1,0,0,0,0,0,0
+9542,9,1,0,16,2,16,10,10,50,50,0,0,1,1,FEAR2_Cockroach_DLC,DeathMatch,Cockroach,FreeForAll,9902,0,0,0,1,1,0,0,0,0,0,0
+543,5,1,0,8|12|16,2,16,8|10|12|15,10,80|100|120|150,100,0,0,1,1,FEAR2PO_Fathom_MP,TeamDeathMatch,Fathom,TeamDeathMatch,9903,0,0,0,1,1,0,0,0,0,0,0
+9543,9,1,0,16,2,16,10,10,50,50,0,0,1,1,FEAR2PO_Fathom_MP,DeathMatch,Fathom,FreeForAll,9903,0,0,0,1,1,0,0,0,0,0,0
+8213,9,1,0,16,2,16,10,10,15,15,0,0,1,1,TDM_Airport,DeathMatch,TDM_Airport,GunGame,5012,0,0,0,1,1,0,12130000,0,0,0,0
+8522,9,1,0,16,2,16,10,10,15,15,0,0,1,1,TAM_Mansion,DeathMatch,TAM_Mansion,GunGame,5021,0,0,0,1,1,0,15220000,0,0,0,0
+8531,9,1,0,16,2,16,10,10,15,15,0,0,1,1,TAM_Gore_Mansion,DeathMatch,TAM_Gore_Mansion,GunGame,0,0,0,0,1,1,0,15310000,0,0,0,0
+8204,9,1,0,16,2,16,10,10,15,15,0,0,1,1,TDM_PentHouse,DeathMatch,TDM_PentHouse,GunGame,5016,0,0,0,1,1,0,12040000,0,0,0,0
+8206,9,1,0,16,2,16,10,10,15,15,0,0,1,1,TDM__Laboratory,DeathMatch,TDM__Laboratory,GunGame,5014,0,0,0,1,1,0,12060000,0,0,0,0
+8802,9,1,0,16,2,16,10,10,15,15,0,0,1,1,Rag_Town,DeathMatch,Rag_Town,GunGame,9004,0,0,0,1,1,0,18020000,0,0,0,0
+8803,9,1,0,16,2,16,10,10,15,15,0,0,1,1,Rag_Retake,DeathMatch,Rag_Retake,GunGame,9004,0,0,0,1,1,0,18030000,0,0,0,0
+8540,9,1,0,16,2,16,10,10,15,15,0,0,1,1,TAM_FullTilt,DeathMatch,FullTilt,GunGame,9900,0,0,0,1,1,0,0,0,0,0,0
+8541,9,1,0,16,2,16,10,10,15,15,0,0,1,1,FEAR2_Recess_Origin,DeathMatch,Recess,GunGame,9901,0,0,0,1,1,0,0,0,0,0,0
+8542,9,1,0,16,2,16,10,10,15,15,0,0,1,1,FEAR2_Cockroach_DLC,DeathMatch,Cockroach,GunGame,9902,0,0,0,1,1,0,0,0,0,0,0
+8543,9,1,0,16,2,16,10,10,15,15,0,0,1,1,FEAR2PO_Fathom_MP,DeathMatch,Fathom,GunGame,9903,0,0,0,1,1,0,0,0,0,0,0
+7515,5,1,0,8|12|16,2,16,25,25,250,250,0,0,1,1,TAM_Rooftop,TeamDeathMatch,TAM_Rooftop,KingOfTheHill,5021,0,0,0,1,1,0,15150000,0,0,0,0
+7525,5,1,0,8|12|16,2,16,25,25,250,250,0,0,1,1,TAM_Rooftop_Light,TeamDeathMatch,TAM_Rooftop_Light,KingOfTheHill,5021,0,0,0,1,1,0,15250000,0,0,0,0
+7518,5,1,0,8|12|16,2,16,25,25,250,250,0,0,1,1,TAM_Killhouse,TeamDeathMatch,TAM_Killhouse,KingOfTheHill,5021,0,0,0,1,1,0,15180000,0,0,0,0
+7522,5,1,0,8|12|16,2,16,25,25,250,250,0,0,1,1,TAM_Mansion,TeamDeathMatch,TAM_Mansion,KingOfTheHill,5021,0,0,0,1,1,0,15220000,0,0,0,0
+7529,5,1,0,8|12|16,2,16,25,25,250,250,0,0,1,1,TAM_Arsenal,TeamDeathMatch,TAM_Arsenal,KingOfTheHill,5021,0,0,0,1,1,0,15290000,0,0,0,0
+7517,5,1,0,8|12|16,2,16,25,25,250,250,0,0,1,1,TAM_RuinCity,TeamDeathMatch,TAM_RuinCity,KingOfTheHill,5021,0,0,0,1,1,0,15170000,0,0,0,0
+7531,5,1,0,8|12|16,2,16,25,25,250,250,0,0,1,1,TAM_Gore_Mansion,TeamDeathMatch,TAM_Gore_Mansion,KingOfTheHill,0,0,0,0,1,1,0,15310000,0,0,0,0
+7540,5,1,0,8|12|16,2,16,25,25,250,250,0,0,1,1,TAM_FullTilt,TeamDeathMatch,FullTilt,KingOfTheHill,9900,0,0,0,1,1,0,0,0,0,0,0
+7541,5,1,0,8|12|16,2,16,25,25,250,250,0,0,1,1,FEAR2_Recess_Origin,TeamDeathMatch,Recess,KingOfTheHill,9901,0,0,0,1,1,0,0,0,0,0,0
+7542,5,1,0,8|12|16,2,16,25,25,250,250,0,0,1,1,FEAR2_Cockroach_DLC,TeamDeathMatch,Cockroach,KingOfTheHill,9902,0,0,0,1,1,0,0,0,0,0,0
+7543,5,1,0,8|12|16,2,16,25,25,250,250,0,0,1,1,FEAR2PO_Fathom_MP,TeamDeathMatch,Fathom,KingOfTheHill,9903,0,0,0,1,1,0,0,0,0,0,0
+544,5,1,0,8|12|16,2,16,8|10|12|15,10,80|100|120|150,100,0,0,1,1,FEAR3_WU4_Tarmac,TeamDeathMatch,Tarmac,TeamDeathMatch,9904,0,0,0,1,1,0,0,0,0,0,0
+9544,9,1,0,16,2,16,10,10,50,50,0,0,1,1,FEAR3_WU4_Tarmac,DeathMatch,Tarmac,FreeForAll,9904,0,0,0,1,1,0,0,0,0,0,0
+619,6,1,0,5|6|7|8,2,8,3|5|7|10,5,0,0,0,0,1,1,FEAR3_WU4_Tarmac,Ghost,Tarmac,Ghost,9000,0,0,0,3,0,0,16030000,0,0,0,0
+547,5,1,0,8|12|16,2,16,8|10|12|15,10,80|100|120|150,100,0,0,1,1,FEAR3_57_Lockdown,TeamDeathMatch,Lockdown,TeamDeathMatch,9905,0,0,0,1,1,0,0,0,0,0,0
+9547,9,1,0,16,2,16,10,10,50,50,0,0,1,1,FEAR3_57_Lockdown,DeathMatch,Lockdown,FreeForAll,9905,0,0,0,1,1,0,0,0,0,0,0
+620,6,1,0,5|6|7|8,2,8,3|5|7|10,5,0,0,0,0,1,1,FEAR3_57_Lockdown,Ghost,Lockdown,Ghost,9000,0,0,0,3,0,0,16030000,0,0,0,0
+548,5,1,0,8|12|16,2,16,8|10|12|15,10,80|100|120|150,100,0,0,1,1,FEAR3_AR_OilRig,TeamDeathMatch,Oil Rig,TeamDeathMatch,9906,0,0,0,1,1,0,0,0,0,0,0
+9548,9,1,0,16,2,16,10,10,50,50,0,0,1,1,FEAR3_AR_OilRig,DeathMatch,Oil Rig,FreeForAll,9906,0,0,0,1,1,0,0,0,0,0,0
+621,6,1,0,5|6|7|8,2,8,3|5|7|10,5,0,0,0,0,1,1,FEAR3_AR_OilRig,Ghost,Oil Rig,Ghost,9000,0,0,0,3,0,0,16030000,0,0,0,0

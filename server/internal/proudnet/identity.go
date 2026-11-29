@@ -13,6 +13,16 @@ type sessionData struct {
 	room     *Room
 	roomUser uint32
 	channel  uint8
+	// wireSeat is the player index sent in this connection's match snapshot.
+	wireSeat uint8
+	// match marks the second, in-game connection. Its room seat belongs to
+	// the player's lobby connection, so dropping it must not unseat them.
+	match bool
+	// dedi marks a dedicated match server's connection (LokiServer).
+	dedi bool
+	// lobby marks the connection that redeemed a login credential: the
+	// player's one lobby connection (see kickDuplicateLogins).
+	lobby bool
 }
 
 func bindPlayer(session *Session, player models.Player) {
@@ -95,6 +105,26 @@ func setSessionRoomUser(session *Session, id uint32) {
 	state.mu.Lock()
 	defer state.mu.Unlock()
 	state.roomUser = id
+}
+
+func sessionInMatch(session *Session) bool {
+	data, ok := sessionOf(session)
+	if !ok {
+		return false
+	}
+	data.mu.RLock()
+	defer data.mu.RUnlock()
+	return data.match
+}
+
+func sessionWireSeat(session *Session) uint8 {
+	data, ok := sessionOf(session)
+	if !ok {
+		return 0
+	}
+	data.mu.RLock()
+	defer data.mu.RUnlock()
+	return data.wireSeat
 }
 
 func setSessionRoom(session *Session, room *Room) {

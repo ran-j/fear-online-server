@@ -1,6 +1,8 @@
 package proudnet
 
 import (
+	"go-service-template/internal/auth"
+	"go-service-template/internal/models"
 	"go-service-template/internal/services"
 	"go-service-template/pkg/logger"
 )
@@ -19,7 +21,19 @@ type Handlers struct {
 	channels    []Channel
 	credentials *Credentials
 	sessions    *SessionRegistry
+	directory   *PlayerDirectory
+	codes       *auth.LoginCodes
+	gradeOf     func(models.Player) uint8
 }
+
+// UseLoginCodes makes the game login prove it follows a launcher login.
+func (h *Handlers) UseLoginCodes(codes *auth.LoginCodes) { h.codes = codes }
+
+// UseGrades sets how a player's account grade (NotifyUserGrade) is decided.
+func (h *Handlers) UseGrades(f func(models.Player) uint8) { h.gradeOf = f }
+
+// UsePlayerDirectory records every login in the player directory files.
+func (h *Handlers) UsePlayerDirectory(d *PlayerDirectory) { h.directory = d }
 
 func NewLoginHandlers(players *services.PlayerService, clans *services.ClanService, logger logger.Interface, channels []Channel, credentials *Credentials) *Handlers {
 	return &Handlers{players: players, clans: clans, logger: logger, channels: channels, credentials: credentials}

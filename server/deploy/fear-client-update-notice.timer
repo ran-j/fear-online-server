@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for F.E.A.R. Online client updates
+
+[Timer]
+OnActiveSec=5s
+OnUnitInactiveSec=30s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

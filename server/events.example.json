@@ -1,0 +1,24 @@
+[
+  {
+    "name": "Christmas double EXP",
+    "type": "all",
+    "exp": 100,
+    "point": 100,
+    "start": "2026-12-24T00:00:00Z",
+    "end": "2026-12-27T00:00:00Z"
+  },
+  {
+    "name": "Team Deathmatch weekend",
+    "type": "mode",
+    "mode": 5,
+    "exp": 50,
+    "start": "2026-11-21T00:00:00Z",
+    "end": "2026-11-23T00:00:00Z"
+  },
+  {
+    "name": "Rooftop points",
+    "type": "map",
+    "map": 515,
+    "point": 30
+  }
+]

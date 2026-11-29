@@ -1,0 +1,653 @@
+# ZNetwork RMI wire formats
+
+Decoded from the Steam build of `FEAR_Online/Game/ZNetwork.dll` (2014-12-09) with IDA 9: server->client formats come from the client's unmarshal stubs, client->server formats from its proxies. Field types: `u8/u16/u32/u64` little-endian, `str` = ProudNet string, `scalar` = ProudNet compressed count, `{...}` = nested struct, `LOOP` = list of the following struct, `addr` = `[str host][u16 port]`. Field *meanings* are not in the binary; see the handler that uses each message.
+
+## Client -> server (requests)
+
+- `0x7596` RequestCreateCharacter: `str`
+- `0x7597` RequestChangeName: `str`
+- `0x7598` RequestSearchName: `str`
+- `0x7599` RequestGuideClear: `(empty)`
+- `0x759A` RequestLoginLevel: `(empty)`
+- `0x759B` RequestLoginPVP: `(empty)`
+- `0x759C` RequestLoginPVE: `(empty)`
+- `0x759D` RequestLoginHit: `(empty)`
+- `0x759E` RequestLoginRank: `(empty)`
+- `0x765E` RequestGetCash: `(empty)`
+- `0x75FA` RequestGetPoint: `(empty)`
+- `0x7726` RequestMissionStart: `u32`
+- `0x7727` RequestMissionClear: `u32 u8`
+- `0x7728` RequestTutorialOpen: `(empty)`
+- `0x7729` RequestTutorialClose: `(empty)`
+- `0x772A` RequestTutorialClear: `(empty)`
+- `0xA414` RequestSearchName: `str`
+- `0xA419` RequestChangeClanName: `str`
+- `0xA41A` RequestUpdateNotice: `str`
+- `0xA41B` RequestUpdateIntro: `str`
+- `0xA41C` RequestUpdateClanRecord: `u64 *a4, a4[1]) u32 u32 u32`
+- `0xA41C` RequestUpdateClanRecord: `u64 *a5, a5[1]) u32 u32 u32`
+- `0xA41D` RequestClearClanRecord: `(empty)`
+- `0xA428` RequestLoginClanRecord: `(empty)`
+- `0x985D` RequestUseItem: `u16`
+- `0x985E` RequestRepairItem: `u16`
+- `0x985F` RequestResellItem: `u16`
+- `0x9865` RequestDeleteExpireItem: `(empty)`
+- `0x9866` RequestDeleteItem: `u16`
+- `0x8AB5` RequestSetLobbyShow: `u8`
+- `0x8AB6` RequestSetLimitPing: `u8 u16`
+- `0x9AB2` RequestOpenNew: `u8`
+- `0x99EA` RequestOpenNew: `u8`
+- `0x8CA8` RequestInviteUserList: `(empty)`
+- `0x8CAA` RequestModeMap: `u8 u16`
+- `0x8CAB` RequestQuickJoin: `u8 u16 u16`
+- `0x908A` RequestGameIntrude: `u16 sub_100C7390`
+- `0x9094` RequestBomb: `u8`
+- `0x9095` RequestDefusingKit: `u8`
+- `0x9096` RequestGhost: `u8 u16 u8`
+- `0x9097` RequestOccupy: `u8`
+- `0x9098` RequestPVEMission: `u8`
+- `0x9099` RequestPVEHelp: `u8`
+- `0x909E` RequestZombie: `u8`
+- `0x90A0` RequestPveRank: `u8 u16 u16 u16 *a7) u16 *a8)`
+- `0x90A0` RequestPveRank: `u8 u16 u16 u16 *a8) u16 *a9)`
+- `0x90A1` RequestUserItem: `u8`
+- `0x9539` SendReport: `str u8 str`
+- `0x778A` RequestQuestClear: `u32 *)*a4 u8 *)*a4`
+- `0x778A` RequestQuestClear: `u32 *)*a5 u8 *)*a5`
+- `0xA7FB` RequestCapsuleBuy: `u32 u16`
+- `0x9029` RequestPveRank: `u8 u16 u16 u16 *a7) u16 *a8)`
+- `0x9029` RequestPveRank: `u8 u16 u16 u16 *a8) u16 *a9)`
+- `0x9C42` RequestOpen: `(empty)`
+- `0x9C43` RequestClose: `(empty)`
+- `0x9C44` RequestSendMail: `str str str u8`
+- `0x9C45` RequestReceiveList: `u16`
+- `0x9C46` RequestSendList: `u16`
+- `0x9C47` RequestRead: `u64 *a4, a4[1])`
+- `0x9C48` RequestDeleteReceiveMail: `u64 *a4, a4[1])`
+- `0x9C49` RequestDeleteSendMail: `u64 *a4, a4[1])`
+- `0x9C4A` RequestClearReceiveMail: `(empty)`
+- `0x9C4B` RequestClearSendMail: `(empty)`
+- `0x9E35` RequestSendGift: `str str u32 u8`
+- `0x9E36` RequestReceiveList: `u16`
+- `0x9E37` RequestSendList: `u16`
+- `0x9E38` RequestRead: `u64 *a4, a4[1])`
+- `0x9E39` RequestReceive: `u64 *a4, a4[1])`
+- `0x9E3A` RequestDeleteReceiveGift: `u64 *a4, a4[1])`
+- `0x9E3B` RequestDeleteSendGift: `u64 *a4, a4[1])`
+
+## Server -> client (answers and notifies)
+
+- `0x7563` AnswerFirstLogonSuccess:: `(empty)`
+- `0x7564` AnswerFirstLogonFailed: `u32`
+- `0x7565` AnswerCreateCredentialSuccess: `(empty) | {b16}`
+- `0x7566` AnswerCreateCredentialFailed: `u32`
+- `0x7567` AnswerCheckCredentialSuccess: `u32a`
+- `0x7568` AnswerCheckCredentialFailed: `u32`
+- `0x7569` NotifyUnauthedAccess:: `(empty)`
+- `0x756A` AnswerAeriaAutenticationSuccess:: `(empty)`
+- `0x756B` AnswerAeriaAutenticationFailed: `u32`
+- `0x756C` AnswerAeriaLauncherSuccess:: `(empty)`
+- `0x756D` AnswerAeriaLauncherFailed: `u32`
+- `0x756E` AnswerNeowizAuthenticationSuccess:: `(empty)`
+- `0x756F` AnswerNeowizAuthenticationFailed: `u32`
+- `0x7570` AnswerNeowizLauncherSuccess:: `(empty)`
+- `0x7571` AnswerNeowizLauncherFailed: `u32`
+- `0x7572` AnswerWinnerAuthenticationSuccess:: `(empty)`
+- `0x7573` AnswerWinnerAuthenticationFailed: `u32`
+- `0x7574` AnswerWinnerLauncherSuccess:: `(empty)`
+- `0x7575` AnswerWinnerLauncherFailed: `u32`
+- `0x7576` SendKickServer:: `(empty)`
+- `0x7577` SendKickDuplicateLogin:: `(empty)`
+- `0x7578` SendKickRoom:: `(empty)`
+- `0x7579` SendBlockIP:: `(empty)`
+- `0x75C7` AnswerLoginSuccess:: `(empty)`
+- `0x75C8` AnswerLoginFailed: `u32`
+- `0x75C9` AnswerCreateCharacter:: `(empty)`
+- `0x75CA` AnswerCreateCharacterFailed: `u32`
+- `0x75CB` AnswerChangeNameSuccess: `str`
+- `0x75CC` AnswerChangeNameFailed: `u32`
+- `0x75CD` NotifyCharacter: `str name | u64 exp | u8 level | u32 rank, i32 rank change (sign picks the arrow) | (empty) | u32 u32 u32 u32 u32 u32 | u32 u32 u32 u32 | u32 u32 u32 u32 u32 | u32`. The u64 is total EXP (GameClient shows it as `[exp / max]` in Player Info), not a character id
+- `0x75CE` NotifyRecord: `u64 exp | u8 level | (empty) | u32 u32 u32 u32 u32 u32 | u32 u32 u32 u32 | u32`
+- `0x75CF` NotifyHit: `u32 u32 u32 u32 u32`
+- `0x75D0` NotifyOption: `(empty) | u8 u8 u8`
+- `0x75D1` SendSearchUserInfo: `str | u64 | u8 | u32 u32 | (empty) | u32 u32 u32 u32 u32 u32 | u32 u32 u32 u32 | u32 u32 u32 u32 u32 | u32 | u8`
+- `0x75D2` SendSearchUserClan: `str | u32 u32 | u32 u8 | u16 u16 u16 u16 | u8 | u8 | u8` = clan name, Rank (rank, change), Rate, Clan::Mark, clan level, member count, max members (ZNetwork UserInfo sub_1001D9F0; receiving it marks the searched player as in a clan)
+- `0x75D3` AnswerSearchNameSuccess:: `(empty)`
+- `0x75D4` AnswerSearchNameFailed: `u32`
+- `0x75D5` NotifyPublishService: `u8 | u8 | u8`
+- `0x75D6` NotifyUserGrade: `u8`
+- `0x75D7` NotifyUserSilence: `u8`
+- `0x75D8` NotifyUserAdult: `u8`
+- `0x75D9` AnswerGuideClearSuccess:: `(empty)`
+- `0x75DA` AnswerGuideClearFailed: `u32`
+- `0x75DB` SendSearchUserMapList: `LOOP: scalar {u16 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32}`
+- `0x75DC` SendSearchUserWeaponList: `LOOP: scalar u32 u32 u32`
+- `0x75DD` SendSearchUserMedalList: `LOOP: scalar {b16} u16 u8`
+- `0x75DE` SendSearchUserQuestList: `LOOP: scalar u32 u8`
+- `0x75DF` AnswerLoginLevelSuccess:: `(empty)`
+- `0x75E0` AnswerLoginLevelFailed: `u32`
+- `0x75E1` AnswerLoginPVPSuccess:: `(empty)`
+- `0x75E2` AnswerLoginPVPFailed: `u32`
+- `0x75E3` AnswerLoginPVESuccess:: `(empty)`
+- `0x75E4` AnswerLoginPVEFailed: `u32`
+- `0x75E5` AnswerLoginHitSuccess:: `(empty)`
+- `0x75E6` AnswerLoginHitFailed: `u32`
+- `0x75E7` AnswerLoginRankSuccess: `u32 u32`
+- `0x75E8` AnswerLoginRankFailed: `u32`
+- `0x762B` AnswerLoginSuccess:: `(empty)`
+- `0x762C` AnswerLoginFailed: `u32`
+- `0x762D` AnswerGetPointSuccess: `u64`
+- `0x762E` AnswerGetPointFailed: `u32`
+- `0x762F` SendPoint: `u64`
+- `0x768F` AnswerLoginSuccess:: `(empty)`
+- `0x7690` AnswerLoginFailed: `u32`
+- `0x7691` AnswerGetCashSuccess: `u64`
+- `0x7692` AnswerGetCashFailed: `u32`
+- `0x7693` SendCash: `u64`
+- `0x7694` AnswerAeriaLoginSuccess:: `(empty)`
+- `0x7695` AnswerAeriaLoginFailed: `u32`
+- `0x7696` AnswerNeowizLoginSuccess:: `(empty)`
+- `0x7697` AnswerNeowizLoginFailed: `u32`
+- `0x7698` AnswerSteamInitTxnSuccess: `u32`
+- `0x7699` AnswerSteamInitTxnFailed: `u32`
+- `0x769A` AnswerSteamFinalizeTxnSuccess: `u32`
+- `0x769B` AnswerSteamFinalizeTxnFailed: `u32`
+- `0x769C` AnswerWinnerLoginSuccess:: `(empty)`
+- `0x769D` AnswerWinnerLoginFailed: `u32`
+- `0x76F3` AnswerLoginSuccess:: `(empty)`
+- `0x76F4` AnswerLoginFailed: `u32`
+- `0x76F5` SendItemInfoList: `LOOP: scalar (nested types unresolved)`
+- `0x76F6` SendDefaultItemList: `LOOP: scalar (nested types unresolved)`
+- `0x76F7` SendItemList: `LOOP: scalar (nested types unresolved)`
+- `0x76F8` SendItem: `(empty) | u16 u32 u32 u8 u8 u8 u8`
+- `0x76F9` SendDeleteList: `LOOP: scalar u16`
+- `0x76FA` SendDeleteItem: `u16`
+- `0x76FB` SendSlotList: `LOOP: scalar {u16 u16 u32 u8 u8}`
+- `0x76FC` SendSlot: `u16 u16 u32 u8 u8`
+- `0x76FD` SendItemValueList: `LOOP: scalar u16 u32 u8`
+- `0x76FE` SendItemValue: `u16 u32 u8`
+- `0x76FF` SendEquipSlotList: `LOOP: scalar u16 u32 u8`
+- `0x7700` SendEquipSlot: `(empty) | u16 u32 u8`
+- `0x7701` SendEquipList: `LOOP: scalar {u16 u16 u8 u8}`
+- `0x7702` SendEquip: `(empty) | u16 u16 u8 u8`
+- `0x7757` AnswerLoginSuccess:: `(empty)`
+- `0x7758` AnswerLoginFailed: `u32`
+- `0x7759` SendMissionDailyList: `LOOP: scalar u32`
+- `0x775A` SendMissionList: `LOOP: scalar u32`
+- `0x775B` SendMissionInfo: `(empty) | u32`
+- `0x775C` AnswerMissionStartSuccess: `u32`
+- `0x775D` AnswerMissionStartFailed: `u32 | u32`
+- `0x775E` AnswerMissionClearSuccess: `u32 | u8`
+- `0x775F` AnswerMissionClearFailed: `u32 | u32`
+- `0x7760` SendTutorialInfo: `u8`
+- `0x7761` AnswerTutorialOpenSuccess:: `(empty)`
+- `0x7762` AnswerTutorialOpenFailed: `u32`
+- `0x7763` AnswerTutorialCloseSuccess: `u8`
+- `0x7764` AnswerTutorialCloseFailed: `u32`
+- `0x7765` AnswerTutorialClearSuccess:: `(empty)`
+- `0x7766` AnswerTutorialClearFailed: `u32`
+- `0x7767` NotifyAttendance: `u16 | u8`
+- `0x7768` NotifyEventBuffList: `LOOP: scalar {u32 u8 u8 u16 u8 u16 u8}`
+- `0x7769` NotifyClearEventBuff:: `(empty)`
+- `0x77BB` AnswerLoginSuccess:: `(empty)`
+- `0x77BC` AnswerLoginFailed: `u32`
+- `0x77BD` AnswerQuestClearSuccess: `u32 | u8`
+- `0x77BE` AnswerQuestClearFailed: `u32`
+- `0x77BF` SendQuestList: `LOOP: scalar u32 u8`
+- `0x77C0` SendQuestInfo: `(empty) | u32 u8`
+- `0x78E7` AnswerLoginSuccess:: `(empty)`
+- `0x78E8` AnswerLoginFailed: `u32`
+- `0x78E9` SendMapQuestList: `LOOP: scalar {u16 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32}`
+- `0x78EA` NotifyMapQuestInfo: `(empty) | u16 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32 u32`
+- `0x794B` AnswerLoginSuccess:: `(empty)`
+- `0x794C` AnswerLoginFailed: `u32`
+- `0x794D` SendWeaponQuestList: `LOOP: scalar u32 u32 u32`
+- `0x794E` NotifyWeaponQuestInfo: `LOOP: scalar u32 u32 u32`
+- `0x79AF` AnswerLoginSuccess:: `(empty)`
+- `0x79B0` AnswerLoginFailed: `u32`
+- `0x79B1` SendMedalList: `LOOP: scalar {b16} u16 u8`
+- `0x79B2` NotifyGetMedal: `u16`
+- `0x891D` AnswerChannelListSuccess:: `(empty)`
+- `0x891E` AnswerChannelListFailed: `u32`
+- `0x891F` SendChannelList: `LOOP: scalar (nested types unresolved)`
+- `0x8920` AnswerJoinSuccess: `u8`
+- `0x8921` AnswerJoinFailed: `u32`
+- `0x8B11` AnswerJoinSuccess: `u8`
+- `0x8B12` AnswerJoinFailed: `u32`
+- `0x8B13` AnswerLeaveSuccess:: `(empty)`
+- `0x8B14` AnswerLeaveFailed: `u32`
+- `0x8B15` AnswerLobbyListSuccess:: `(empty)`
+- `0x8B16` AnswerLobbyListFailed: `u32`
+- `0x8B17` SendLobbyList: `LOOP: scalar (nested types unresolved)`
+- `0x8B18` AnswerRoomListSuccess:: `(empty)`
+- `0x8B19` AnswerRoomListFailed: `u32`
+- `0x8B1A` SendRoomList: `LOOP: scalar (nested types unresolved)`
+- `0x8B1B` NotifyRoomInfo: `(empty) | u16 str str str u32a {u16 u8 u8 u8} u8 u8 u8 u8 u8 u8 u8 u8 u8 u8`
+- `0x8B1C` NotifyRoomUserCount: `u16 | u8`
+- `0x8B1D` NotifyRoomSetting: `u16 | str | u8 | u16 u8 u8 u8 | u8 | u8 | u8 | u8 | u8`
+- `0x8B1E` NotifyRoomLeader: `u16 | str | u32a`
+- `0x8B1F` NotifyRoomGame: `u16 | u8`
+- `0x8B20` DeleteRoomList: `LOOP: scalar u16`
+- `0x8B21` DeleteRoom: `u16`
+- `0x8B22` AnswerClanRoomListSuccess:: `(empty)`
+- `0x8B23` AnswerClanRoomListFailed: `u32`
+- `0x8B24` SendClanRoomList: `LOOP: scalar (nested types unresolved)`
+- `0x8B25` NotifyClanRoomInfo: `(empty) | u16 str str str u32a {u16 u8 u8 u8} u8 u8 u8 u8 u8 u8 u8 u8 u8 u8`
+- `0x8B26` DeleteClanRoomList: `LOOP: scalar u16`
+- `0x8B27` DeleteClanRoom: `u16`
+- `0x8B28` AnswerLobbyUserListSuccess:: `(empty)`
+- `0x8B29` AnswerLobbyUserListFailed: `u32`
+- `0x8B2A` SendLobbyUserList: `LOOP: scalar (nested types unresolved)`
+- `0x8B2B` NotifyLobbyUserInfo: `(empty) | u32a str {u16 u16 u16 u16} u8 u8`
+- `0x8B2C` DeleteLobbyUser: `u32a`
+- `0x8B2D` AnswerSetLobbyShowSuccess:: `(empty)`
+- `0x8B2E` AnswerSetLobbyShowFailed: `u32`
+- `0x8B2F` AnswerRefreshRoomListSuccess:: `(empty)`
+- `0x8B30` AnswerRefreshRoomListFailed: `u32`
+- `0x8B31` AnswerRefreshClanRoomListSuccess:: `(empty)`
+- `0x8B32` AnswerRefreshClanRoomListFailed: `u32`
+- `0x8B33` AnswerSetLimitPingSuccess: `u8 | u16`
+- `0x8B34` AnswerSetLimitPingFailed: `u32`
+- `0x8D05` NotifyRoomInfo: `(empty) | u16 str str str u32a {u16 u8 u8 u8} u8 u8 u8 u8 u8 u8 u8 u8 u8 u8`
+- `0x8D06` NotifyRoomMapInfo: `u16 u8 u8 u8`
+- `0x8D07` NotifyRoomSetting: `str | str | u8 | u16 u8 u8 u8 | u8 | u8 | u8 | u8 | u8 | u8 | u8`
+- `0x8D08` NotifyRoomLeader: `u32a`
+- `0x8D09` NotifyRoomGame: `u8`
+- `0x8D0A` SendUserList: `LOOP: scalar (nested types unresolved)`
+- `0x8D0B` NotifyUserInfo: `(empty) | u32a str str {u16 u16 u16 u16} u8 u8 u8 u8`
+- `0x8D0C` DeleteUser: `u32a`
+- `0x8D0D` NotifyStateList: `LOOP: scalar u32a u8`
+- `0x8D0E` NotifyStateInfo: `u32a u8`
+- `0x8D0F` NotifyAllWait:: `(empty)`
+- `0x8D10` NotifyTeamList: `LOOP: scalar u32a u8`
+- `0x8D11` NotifyTeamInfo: `u32a u8`
+- `0x8D12` AnswerCreateSuccess:: `(empty)`
+- `0x8D13` AnswerCreateFailed: `u32`
+- `0x8D14` AnswerJoinSuccess:: `(empty)`
+- `0x8D15` AnswerJoinFailed: `u32`
+- `0x8D16` AnswerLeaveSuccess:: `(empty)`
+- `0x8D17` AnswerLeaveFailed: `u32`
+- `0x8D18` AnswerSettingSuccess:: `(empty)`
+- `0x8D19` AnswerSettingFailed: `u32`
+- `0x8D1A` AnswerTeamChangeSuccess:: `(empty)`
+- `0x8D1B` AnswerTeamChangeFailed: `u32`
+- `0x8D1C` AnswerReadySuccess:: `(empty)`
+- `0x8D1D` AnswerReadyFailed: `u32`
+- `0x8D1E` AnswerGameStartSuccess:: `(empty)`
+- `0x8D1F` AnswerGameStartFailed: `u32`
+- `0x8D20` AnswerInviteUserListSuccess: `(empty) | LOOP: scalar (nested types unresolved)`
+- `0x8D21` AnswerInviteUserListFailed: `u32`
+- `0x8D22` AnswerInviteRoomSuccess: `u32a`
+- `0x8D23` AnswerInviteRoomFailed: `u32`
+- `0x8D24` SendInviteRoom: `(empty) | u16 u8 {u16 u8 u8 u8} str u8 u8`
+- `0x8D25` NotifyModeMapList: `LOOP: scalar (nested types unresolved)`
+- `0x8D26` NotifyModeMapInfo: `(empty) | u8 u16 u16`
+- `0x8D27` AnswerModeMapSuccess: `(empty) | u8 u16 u16`
+- `0x8D28` AnswerModeMapFailed: `u32`
+- `0x8D29` AnswerQuickJoinSuccess:: `(empty)`
+- `0x8D2A` AnswerQuickJoinFailed: `u8 | u16 | u32`
+- `0x8D2B` NotifyOpenMapList: `LOOP: scalar u16 u8`
+- `0x8D2C` NotifyOpenMapInfo: `u16 u8`
+- `0x8D2D` NotifyMatchInfo: `u32 | u32`
+- `0x8D2E` NotifyMatchWait: `u32 | u32 | u16`
+- `0x8D2F` NotifyMatchCancel:: `(empty)`
+- `0x8D30` AnswerMatchJoinSuccess:: `(empty)`
+- `0x8D31` AnswerMatchJoinFailed: `u32`
+- `0x8D32` AnswerMatchCancelSuccess:: `(empty)`
+- `0x8D33` AnswerMatchCancelFailed: `u32`
+- `0x8D34` AnswerMatchStartSuccess:: `(empty)`
+- `0x8D35` AnswerMatchStartFailed: `u32`
+- `0x9057` NotifyGameStart: `addr(str,u16) | u16 | u32a u8 {b16}`
+- `0x9058` NotifyGameIntrude: `addr(str,u16) | u16 | u32a u8 {b16}`
+- `0x9059` AnswerLeaveSuccess:: `(empty)`
+- `0x905A` AnswerLeaveFailed: `u32`
+- `0x905B` AnswerHitCountSuccess:: `(empty)`
+- `0x905C` AnswerHitCountFailed: `u32`
+- `0x905D` AnswerPveRankSuccess:: `(empty)`
+- `0x905E` AnswerPveRankFailed: `u32`
+- `0x9219` NotifyMapInfo: `(empty) | u16 u8 u8 u8 | u8`
+- `0x921A` NotifyInfo: `u8 | u8 | u8 | u8`
+- `0x921B` NotifyInGameItem: `u32 | u8 | u8 | u8`
+- `0x921C` NotifyHostServer: `addr(str,u16) | u8 | u8 | u8 | u8`
+- `0x921D` NotifyUserList: `LOOP: scalar (nested types unresolved)`
+- `0x921E` NotifyUserInfo: `(empty) | u8 str str {u16 u16 u16 u16} u8 u8 {u16 u16 u16 u16} u8 u8`
+- `0x921F` NotifyTeamEquipList: `LOOP: scalar {u8 {u32 u32 u32} u32 u32 u32 u32 u32}`
+- `0x9220` NotifyTeamChange: `u8`
+- `0x9221` NotifyUserResultList: `LOOP: scalar {u8 u8 u16 u16 u16 u16 u16 u8 u8 u8 u8 u8 u8 u8}`
+- `0x9222` NotifyUserRewardList: `LOOP: scalar {u8 u16 u16 u32}`
+- `0x9223` NotifyUserEquipList: `LOOP: scalar {u8 {u32 u32 u32 u32 u32} {u32 u32 u32 u32 u32 u32} {u32 u32 u32} u32 u32 u32 u32 u32}`
+- `0x9224` NotifyUserEquipInfo: `(empty) | u8 {u32 u32 u32 u32 u32} {u32 u32 u32 u32 u32 u32} {u32 u32 u32} u32 u32 u32 u32 u32`
+- `0x9225` NotifyUserFunctionList: `LOOP: scalar u8 u8`
+- `0x9226` NotifyUserFunctionInfo: `u8 u8`
+- `0x9227` NotifyGameScore: `(empty) | u8 u8 u8 u8 u16`
+- `0x9228` NotifyRoundScore: `(empty) | u8 u8`
+- `0x9229` NotifyTeamScore: `u8 | u8`
+- `0x922A` NotifyRoundBegin: `u8`
+- `0x922B` NotifyRoundEnd:: `(empty)`
+- `0x922C` NotifyGameEnd: `u8`
+- `0x922D` NotifyGameBreak:: `(empty)`
+- `0x922E` NotifyLeave: `u8 | u8`
+- `0x922F` NotifyLoadPercent: `u8 | u8`
+- `0x9230` NotifyUserLoadComplete: `u8`
+- `0x9231` NotifyLoadComplete:: `(empty)`
+- `0x9232` AnswerGameStartSuccess:: `(empty)`
+- `0x9233` AnswerGameStartFailed: `u32`
+- `0x9234` AnswerGameIntrudeSuccess:: `(empty)`
+- `0x9235` AnswerGameIntrudeFailed: `u32`
+- `0x9236` AnswerLoadPercentSuccess:: `(empty)`
+- `0x9237` AnswerLoadPercentFailed: `u32`
+- `0x9238` AnswerLoadCompleteSuccess:: `(empty)`
+- `0x9239` AnswerLoadCompleteFailed: `u32`
+- `0x923A` AnswerTimeStartSuccess:: `(empty)`
+- `0x923B` AnswerTimeStartFailed: `u32`
+- `0x923C` AnswerBeginRoundSuccess:: `(empty)`
+- `0x923D` AnswerBeginRoundFailed: `u32`
+- `0x923E` AnswerCheckRespawnSuccess: `u8`
+- `0x923F` AnswerCheckRespawnFailed: `u8 | u32`
+- `0x9240` AnswerCheckRespawnInstantSuccess: `u8`
+- `0x9241` AnswerCheckRespawnInstantFailed: `u8 | u32`
+- `0x9242` AnswerRespawnSuccess: `u8`
+- `0x9243` AnswerRespawnFailed: `u8 | u32`
+- `0x9244` NotifyRespawn: `u8`
+- `0x9245` AnswerTimeOutSuccess:: `(empty)`
+- `0x9246` AnswerTimeOutFailed: `u32`
+- `0x9247` AnswerDeathSuccess:: `(empty)`
+- `0x9248` AnswerDeathFailed: `u32`
+- `0x9249` NotifyDeath: `u8 | u8 | u8 | u32 | u8 | u8 | u8`
+- `0x924A` AnswerBombSuccess:: `(empty)`
+- `0x924B` AnswerBombFailed: `u32`
+- `0x924C` NotifyBomb: `u8 | u8 | u8`
+- `0x924D` AnswerDefusingKitSuccess: `u8`
+- `0x924E` AnswerDefusingKitFailed: `u32`
+- `0x924F` AnswerGhostSuccess:: `(empty)`
+- `0x9250` AnswerGhostFailed: `u32`
+- `0x9251` NotifyGhost: `u8 | u16`
+- `0x9252` NotifyGhostKing: `u8`
+- `0x9253` AnswerOccupySuccess:: `(empty)`
+- `0x9254` AnswerOccupyFailed: `u32`
+- `0x9255` NotifyOccupy: `u8 | u8 | u8`
+- `0x9256` AnswerPVEMissionSuccess:: `(empty)`
+- `0x9257` AnswerPVEMissionFailed: `u32`
+- `0x9258` AnswerPVEHelpSuccess:: `(empty)`
+- `0x9259` AnswerPVEHelpFailed: `u32`
+- `0x925A` NotifyPVEHelp: `u8 | u8`
+- `0x925B` AnswerChangeWeaponSuccess: `u8`
+- `0x925C` AnswerChangeWeaponFailed: `u32`
+- `0x925D` NotifyUserWeaponInfo: `u8 | (empty) | u32 u32 u32 u32 u32 | (empty) | u32 u32 u32 u32 u32 u32`
+- `0x925E` AnswerUserPingSuccess:: `(empty)`
+- `0x925F` AnswerUserPingFailed: `u32`
+- `0x9260` NotifyUserPing: `u8 | u16`
+- `0x9261` AnswerDediUserPingSuccess:: `(empty)`
+- `0x9262` AnswerDediUserPingFailed: `u32`
+- `0x9263` AnswerUserEquipSuccess: `u8`
+- `0x9264` AnswerUserEquipFailed: `u32`
+- `0x9265` AnswerZombieSuccess: `u8 | u8`
+- `0x9266` AnswerZombieFailed: `u32`
+- `0x9267` AnswerHitCountSuccess:: `(empty)`
+- `0x9268` AnswerHitCountFailed: `u32`
+- `0x9269` AnswerPveRankSuccess:: `(empty)`
+- `0x926A` AnswerPveRankFailed: `u32`
+- `0x926B` AnswerUserItemSuccess:: `(empty)`
+- `0x926C` AnswerUserItemFailed: `u32`
+- `0x926D` NotifyUserPveScore: `(empty) | u8 u8 u32 u16 u16 u16`
+- `0x926E` NotifyUserPveScoreList: `LOOP: scalar {u8 u8 u32 u16 u16 u16}`
+- `0x943F` AnswerJoinSuccess: `u32a`
+- `0x9440` AnswerJoinFailed: `u32`
+- `0x9441` AnswerDisconnectSuccess:: `(empty)`
+- `0x9442` AnswerDisconnectFailed: `u32`
+- `0x9443` AnswerJoinPingSuccess:: `(empty)`
+- `0x9444` AnswerJoinPingFailed: `u32`
+- `0x94D5` NotifyChat: `(empty) | str str u8 u8`
+- `0x94D6` NotifyNotice: `str`
+- `0x94D7` NotifySystem: `str`
+- `0x94D8` NotifyGameAll: `(empty) | str str u8 u8`
+- `0x94D9` NotifyGameTeam: `(empty) | str str u8 u8`
+- `0x94DA` AnswerAllSuccess:: `(empty)`
+- `0x94DB` AnswerAllFailed: `u32`
+- `0x94DC` AnswerClanSuccess:: `(empty)`
+- `0x94DD` AnswerClanFailed: `u32`
+- `0x94DE` AnswerUserSuccess:: `(empty)`
+- `0x94DF` AnswerUserFailed: `u32`
+- `0x94E0` AnswerNoticeSuccess:: `(empty)`
+- `0x94E1` AnswerNoticeFailed: `u32`
+- `0x94E2` AnswerGameAllSuccess:: `(empty)`
+- `0x94E3` AnswerGameAllFailed: `u32`
+- `0x94E4` AnswerGameTeamSuccess:: `(empty)`
+- `0x94E5` AnswerGameTeamFailed: `u32`
+- `0x94E6` NotifyBestCapsuleOpen: `str | u32 | u8`
+- `0x959D` NotifyGameAll: `(empty) | str str u8 u8`
+- `0x959E` NotifyGameTeam: `(empty) | str str u8 u8`
+- `0x959F` AnswerGameAllSuccess:: `(empty)`
+- `0x95A0` AnswerGameAllFailed: `u32`
+- `0x95A1` AnswerGameTeamSuccess:: `(empty)`
+- `0x95A2` AnswerGameTeamFailed: `u32`
+- `0x98BD` AnswerOpenSuccess:: `(empty)`
+- `0x98BE` AnswerOpenFailed: `u32`
+- `0x98BF` AnswerCloseSuccess: `u8`
+- `0x98C0` AnswerCloseFailed: `u32`
+- `0x98C1` AnswerBuyItemSuccess: `u16 | u32`
+- `0x98C2` AnswerBuyItemFailed: `u32`
+- `0x98C3` AnswerEquipItemSuccess: `u16`
+- `0x98C4` AnswerEquipItemFailed: `u32`
+- `0x98C5` AnswerUseItemSuccess: `u16`
+- `0x98C6` AnswerUseItemFailed: `u32`
+- `0x98C7` AnswerRepairItemSuccess: `u16`
+- `0x98C8` AnswerRepairItemFailed: `u32`
+- `0x98C9` AnswerResellItemSuccess: `u16`
+- `0x98CA` AnswerResellItemFailed: `u32`
+- `0x98CB` AnswerBuyCustomItemSuccess: `u16 | u32`
+- `0x98CC` AnswerBuyCustomItemFailed: `u32`
+- `0x98CD` AnswerEquipCustomItemSuccess: `u16`
+- `0x98CE` AnswerEquipCustomItemFailed: `u32`
+- `0x98CF` AnswerBreakCustomItemSuccess: `u16`
+- `0x98D0` AnswerBreakCustomItemFailed: `u32`
+- `0x98D1` AnswerEquipGearItemSuccess: `u16 | u16`
+- `0x98D2` AnswerEquipGearItemFailed: `u32`
+- `0x98D3` AnswerBreakGearItemSuccess: `u16 | u16`
+- `0x98D4` AnswerBreakGearItemFailed: `u32`
+- `0x98D5` AnswerDeleteExpireItemSuccess:: `(empty)`
+- `0x98D6` AnswerDeleteExpireItemFailed: `u32`
+- `0x98D7` AnswerDeleteItemSuccess: `u16`
+- `0x98D8` AnswerDeleteItemFailed: `u32`
+- `0x9A4D` AnswerOpenSuccess:: `(empty)`
+- `0x9A4E` AnswerOpenFailed: `u32`
+- `0x9A4F` AnswerOpenNewSuccess:: `(empty)`
+- `0x9A50` AnswerOpenNewFailed: `u32`
+- `0x9A51` AnswerCloseSuccess: `u8`
+- `0x9A52` AnswerCloseFailed: `u32`
+- `0x9A53` AnswerRecipeItemSuccess: `u32 | u32`
+- `0x9A54` AnswerRecipeItemFailed: `u32`
+- `0x9B15` AnswerOpenSuccess:: `(empty)`
+- `0x9B16` AnswerOpenFailed: `u32`
+- `0x9B17` AnswerOpenNewSuccess:: `(empty)`
+- `0x9B18` AnswerOpenNewFailed: `u32`
+- `0x9B19` AnswerCloseSuccess: `u8`
+- `0x9B1A` AnswerCloseFailed: `u32`
+- `0x9B1B` AnswerEquipPerkItemSuccess: `u16 | u8 | u16`
+- `0x9B1C` AnswerEquipPerkItemFailed: `u32`
+- `0x9B1D` AnswerBreakPerkItemSuccess: `u16 | u8`
+- `0x9B1E` AnswerBreakPerkItemFailed: `u32`
+- `0x9B1F` AnswerIncreasePerkSlotSuccess: `u16 | u8`
+- `0x9B20` AnswerIncreasePerkSlotFailed: `u32`
+- `0x9CA5` AnswerLoginSuccess:: `(empty)`
+- `0x9CA6` AnswerLoginFailed: `u32`
+- `0x9CA7` AnswerOpenSuccess:: `(empty)`
+- `0x9CA8` AnswerOpenFailed: `u32`
+- `0x9CA9` AnswerCloseSuccess: `u8`
+- `0x9CAA` AnswerCloseFailed: `u32`
+- `0x9CAB` SendUnreadMail: `u8 | u8`
+- `0x9CAC` SendMail: `(empty) | u64 str str str str {u16 u8 u8 u8 u8 u8} u8 u8 u8 | u16`
+- `0x9CAD` SendReceiveList: `LOOP: scalar (nested types unresolved)`
+- `0x9CAE` SendSendList: `LOOP: scalar (nested types unresolved)`
+- `0x9CAF` AnswerSendMailSuccess: `(empty) | u64 str str str str {u16 u8 u8 u8 u8 u8} u8 u8 u8 | u16`
+- `0x9CB0` AnswerSendMailFailed: `u32`
+- `0x9CB1` AnswerReceiveListSuccess: `u16`
+- `0x9CB2` AnswerReceiveListFailed: `u32`
+- `0x9CB3` AnswerSendListSuccess: `u16`
+- `0x9CB4` AnswerSendListFailed: `u32`
+- `0x9CB5` AnswerReadSuccess: `u64`
+- `0x9CB6` AnswerReadFailed: `u32`
+- `0x9CB7` AnswerDeleteReceiveMailSuccess: `u64 | u16`
+- `0x9CB8` AnswerDeleteReceiveMailFailed: `u32`
+- `0x9CB9` AnswerDeleteSendMailSuccess: `u64 | u16`
+- `0x9CBA` AnswerDeleteSendMailFailed: `u32`
+- `0x9CBB` AnswerClearReceiveMailSuccess:: `(empty)`
+- `0x9CBC` AnswerClearReceiveMailFailed: `u32`
+- `0x9CBD` AnswerClearSendMailSuccess:: `(empty)`
+- `0x9CBE` AnswerClearSendMailFailed: `u32`
+- `0x9E99` SendGift: `(empty) | u64 str str str u32 {u16 u8 u8 u8 u8 u8} u8 u8 u8 | u16`
+- `0x9E9A` SendReceiveList: `LOOP: scalar (nested types unresolved)`
+- `0x9E9B` SendSendList: `LOOP: scalar (nested types unresolved)`
+- `0x9E9C` AnswerSendGiftSuccess: `(empty) | u64 str str str u32 {u16 u8 u8 u8 u8 u8} u8 u8 u8 | u16`
+- `0x9E9D` AnswerSendGiftFailed: `u32`
+- `0x9E9E` AnswerReceiveListSuccess: `u16`
+- `0x9E9F` AnswerReceiveListFailed: `u32`
+- `0x9EA0` AnswerSendListSuccess: `u16`
+- `0x9EA1` AnswerSendListFailed: `u32`
+- `0x9EA2` AnswerReadSuccess: `u64`
+- `0x9EA3` AnswerReadFailed: `u32`
+- `0x9EA4` AnswerReceiveSuccess: `u64`
+- `0x9EA5` AnswerReceiveFailed: `u32`
+- `0x9EA6` AnswerDeleteReceiveGiftSuccess: `u64 | u16`
+- `0x9EA7` AnswerDeleteReceiveGiftFailed: `u32`
+- `0x9EA8` AnswerDeleteSendGiftSuccess: `u64 | u16`
+- `0x9EA9` AnswerDeleteSendGiftFailed: `u32`
+- `0xA05B` AnswerLoginSuccess:: `(empty)`
+- `0xA05C` AnswerLoginFailed: `u32`
+- `0xA05D` SendFriendList: `LOOP: scalar (nested types unresolved)`
+- `0xA05E` SendRequestFriendList: `LOOP: scalar (nested types unresolved)`
+- `0xA05F` AnswerRequestSuccess:: `(empty)`
+- `0xA060` AnswerRequestFailed: `u32`
+- `0xA061` SendRequestFriendInfo: `(empty) | u16 str u8`
+- `0xA062` AnswerAcceptSuccess: `u16`
+- `0xA063` AnswerAcceptFailed: `u32`
+- `0xA064` SendFriendInfo: `(empty) | u16 str str {u16 u16 u16 u16} u8 u8 u8 u8 u16 u8 u8`
+- `0xA065` AnswerRejectSuccess: `u16`
+- `0xA066` AnswerRejectFailed: `u32`
+- `0xA067` AnswerDeleteSuccess: `u16`
+- `0xA068` AnswerDeleteFailed: `u32`
+- `0xA069` SendDeleteFriend: `u16`
+- `0xA06A` AnswerInviteRoomSuccess: `u16`
+- `0xA06B` AnswerInviteRoomFailed: `u32`
+- `0xA06C` SendInviteRoom: `u16 | (empty) | u16 u8 {u16 u8 u8 u8} str u8 u8`
+- `0xA06D` NotifyLogIn: `u16`
+- `0xA06E` NotifyLogOut: `u16`
+- `0xA06F` NotifyJoinChannel: `u16 | u8`
+- `0xA070` NotifyJoinLobby: `u16 | u8`
+- `0xA071` NotifyJoinRoom: `u16 | u16`
+- `0xA072` NotifyGameStart: `u16`
+- `0xA073` NotifyGameEnd: `u16`
+- `0xA074` NotifyUserClanInfo: `u16 | str | u16 u16 u16 u16`
+- `0xA075` NotifyUserClearClan: `u16`
+- `0xA605` AnswerLoginSuccess: `u8`
+- `0xA606` AnswerLoginFailed: `u32`
+- `0xA607` AnswerOpenSuccess:: `(empty)`
+- `0xA608` AnswerOpenFailed: `u32`
+- `0xA609` AnswerCloseSuccess: `u8`
+- `0xA60A` AnswerCloseFailed: `u32`
+- `0xA60B` SendClanInfo: `(empty) | u32 str str u8 u8 u64 u32 u32 u32 u32 u32 u32 u8 {u16 u16 u16 u16} u8 u8 u8 u8 u8 u8 str str {u16 u8 u8}`
+- `0xA60C` SendClearClanInfo:: `(empty)`
+- `0xA60D` SendRequestClanInfo: `str | (empty) | u16 u8 u8`
+- `0xA60E` SendClearRequestInfo:: `(empty)`
+- `0xA60F` SendMemberList: `LOOP: scalar (nested types unresolved)`
+- `0xA610` NotifyMemberInfo: `(empty) | u16 str u8 {u32 u32 u32 u32 u32 u32} {u32 u32 u32 u32 u32 u32} u8 u8 u16 u8 u8 u8`
+- `0xA611` NotifyMemberLevel: `u16 | u8`
+- `0xA612` NotifyMemberPvPRecord: `u16 | (empty) | u32 u32 u32 u32 u32 u32`
+- `0xA613` NotifyMemberClanRecord: `u16 | (empty) | u32 u32 u32 u32 u32 u32`
+- `0xA614` NotifyDeleteMember: `u16`
+- `0xA615` SendClearMember:: `(empty)`
+- `0xA616` SendRequestList: `LOOP: scalar (nested types unresolved)`
+- `0xA617` NotifyRequestInfo: `(empty) | u16 str u8 {u32 u32 u32 u32 u32 u32} {u16 u8 u8}`
+- `0xA618` NotifyDeleteRequest: `u16`
+- `0xA619` SendClearRequest:: `(empty)`
+- `0xA61A` AnswerSearchNameSuccess: `(empty) | LOOP: scalar (nested types unresolved)`
+- `0xA61B` AnswerSearchNameFailed: `u32`
+- `0xA61C` AnswerSearchMasterSuccess: `(empty) | LOOP: scalar (nested types unresolved)`
+- `0xA61D` AnswerSearchMasterFailed: `u32`
+- `0xA61E` AnswerCheckNameSuccess: `str`
+- `0xA61F` AnswerCheckNameFailed: `u32`
+- `0xA620` AnswerCreateSuccess:: `(empty)`
+- `0xA621` AnswerCreateFailed: `u32`
+- `0xA622` AnswerDeleteSuccess:: `(empty)`
+- `0xA623` AnswerDeleteFailed: `u32`
+- `0xA624` AnswerChangeClanNameSuccess:: `(empty)`
+- `0xA625` AnswerChangeClanNameFailed: `u32`
+- `0xA626` NotifyClanName: `str`
+- `0xA627` AnswerUpdateNoticeSuccess:: `(empty)`
+- `0xA628` AnswerUpdateNoticeFailed: `u32`
+- `0xA629` NotifyNotice: `str`
+- `0xA62A` AnswerUpdateIntroSuccess:: `(empty)`
+- `0xA62B` AnswerUpdateIntroFailed: `u32`
+- `0xA62C` NotifyIntro: `str`
+- `0xA62D` NotifyClanRecord: `u8 | u64 | u32 | u32 | u32 | u32 u8`
+- `0xA62E` AnswerClearClanRecordSuccess:: `(empty)`
+- `0xA62F` AnswerClearClanRecordFailed: `u32`
+- `0xA630` NotifyClearRecord:: `(empty)`
+- `0xA631` AnswerJoinSuccess:: `(empty)`
+- `0xA632` AnswerJoinFailed: `u32`
+- `0xA633` AnswerJoinCancelSuccess:: `(empty)`
+- `0xA634` AnswerJoinCancelFailed: `u32`
+- `0xA635` AnswerAcceptMemberSuccess:: `(empty)`
+- `0xA636` AnswerAcceptMemberFailed: `u32`
+- `0xA637` AnswerRejectMemberSuccess:: `(empty)`
+- `0xA638` AnswerRejectMemberFailed: `u32`
+- `0xA639` AnswerKickOutMemberSuccess:: `(empty)`
+- `0xA63A` AnswerKickOutMemberFailed: `u32`
+- `0xA63B` AnswerGetOutSuccess:: `(empty)`
+- `0xA63C` AnswerGetOutFailed: `u32`
+- `0xA63D` AnswerChangeMasterSuccess:: `(empty)`
+- `0xA63E` AnswerChangeMasterFailed: `u32`
+- `0xA63F` AnswerChangePositionSuccess:: `(empty)`
+- `0xA640` AnswerChangePositionFailed: `u32`
+- `0xA641` NotifyMemberPosition: `u16 | u8`
+- `0xA642` NotifyMemberCount: `u8 | u8 | u8 | u8 | u8`
+- `0xA643` AnswerInviteRoomSuccess: `u16`
+- `0xA644` AnswerInviteRoomFailed: `u32`
+- `0xA645` SendInviteRoom: `u16 | (empty) | u16 u8 {u16 u8 u8 u8} str u8 u8`
+- `0xA646` NotifyLogIn: `u16`
+- `0xA647` NotifyLogOut: `u16`
+- `0xA648` NotifyJoinChannel: `u16 | u8`
+- `0xA649` NotifyJoinLobby: `u16 | u8`
+- `0xA64A` NotifyJoinRoom: `u16 | u16`
+- `0xA64B` NotifyGameStart: `u16`
+- `0xA64C` NotifyGameEnd: `u16`
+- `0xA64D` AnswerClanChatSuccess:: `(empty)`
+- `0xA64E` AnswerClanChatFailed: `u32`
+- `0xA64F` NotifyClanChat: `str | str`
+- `0xA650` NotifyCurrentClanList: `(empty) | LOOP: scalar (nested types unresolved)`
+- `0xA651` AnswerLoginClanRecordSuccess:: `(empty)`
+- `0xA652` AnswerLoginClanRecordFailed: `u32`
+- `0xA653` AnswerCheckMarkSuccess: `u8`
+- `0xA654` AnswerCheckMarkFailed: `u32`
+- `0xA655` AnswerChangeMarkSuccess:: `(empty)`
+- `0xA656` AnswerChangeMarkFailed: `u32`
+- `0xA657` NotifyClanMark: `(empty) | u16 u16 u16 u16`
+- `0xA795` NotifySecurityIP: `addr(str,u16)`
+- `0xA796` AnswerJoinSuccess:: `(empty)`
+- `0xA797` AnswerJoinFailed: `u32`
+- `0xA798` CommandXignCodeToClient: `scalar ? ?`
+- `0xA799` CommandCutOffToClient:: `(empty)`
+- `0xA82B` AnswerOpenSuccess:: `(empty)`
+- `0xA82C` AnswerOpenFailed: `u32`
+- `0xA82D` AnswerCloseSuccess: `u8`
+- `0xA82E` AnswerCloseFailed: `u32`
+- `0xA82F` AnswerCapsuleBuySuccess: `u32 | u8`
+- `0xA830` AnswerCapsuleBuyFailed: `u32`
+
+## Decoded after the first pass
+
+- `0x9539` on a match connection is `ChatGameC2S::RequestGameAll` `[str][u8]` (on the lobby connection the same id is `ReportC2S::SendReport`); `0x953A` RequestGameTeam `[str][u8]`.
+- `0x9474` ChatC2S::RequestNotice `[str]` (client sender is an empty stub). `0x94D6` NotifyNotice `[str]` shows "[GM] text" in chat and the notice banner.
+- `0x7578` SendKickRoom makes the client send `RoomC2S::RequestLeave 0x8CA3` itself. `0x7576` SendKickServer disconnects with error 50011.
+- `0x8CAC` / `0x8CAD` / `0x8CAE` ranked RequestMatchJoin / Cancel / Start: empty. `0x8D2D` NotifyMatchInfo `[u32][u32]` (room counts), `0x8D2E` NotifyMatchWait `[u32][u32][u16 seconds]` (sets "registered"), `0x8D2F` NotifyMatchCancel.
+- `0x9AB6` RequestIncreasePerkSlot `[u16][u8]`.
+- Medal rows (`0x79B1`, `0x75DD`): `{[16 bytes][u16 medal][u8]}`; medal login is `MedalC2S 0x797D`. ZNetwork's `Send_CHELLENGE_CLEAR` is `QuestC2S::RequestQuestClear 0x778A`; the client never calls it and registers no callback for `0x77BD` / `0x77BE` (never send them).
+- GM_KICK / BAN / QUIET / WARN "by user" callbacks exist but no RMI triggers them.
+
+- `0xA82F` AnswerCapsuleBuySuccess: `u32 RewardIndex | u8 grade`. mp.gfx `CapsuleBuySucces_AS` looks the row up in CapsuleReward.csv by (RewardIndex, Grade) to draw the reward cards; an item index matches nothing and no popup opens.
+
+## Round ends and bomb events (GameServer.dll)
+
+- Round end (sub_101DC550 case 9) sends `0x9092` RequestTimeOut in every mode except 4 (Run Away) and 7 (PvE), which send `0x9098` RequestPVEMission `[2]` instead.
+- `0x9094` RequestBomb `[u8 seat][u8 1][u8 action]`: 1 planted (sub_10055690), 2 defused (sub_10055CA0), 3 exploded (sub_100559F0, seat = planter or 0).
+- `0xA611` NotifyMemberLevel `[u16 member][u8 level]`, `0xA612` NotifyMemberPvPRecord `[u16 member][6 x u32]` (sent to clanmates after each match).

@@ -1,0 +1,160 @@
+# FEAR Online server: lobby + database + three dedicated match servers.
+# This is the layout a live server runs, with your values coming from deploy/.env
+# (copy .env.example to .env). Run from this folder:
+#
+#   docker compose up -d --build
+#
+# Folders next to this file (create them first, see GUIDE.md step 4):
+#   ./game         your prepared FEAR_Online game folder for the match servers (read-only)
+#   ./patch        optional launcher patch overlay (PrerequisiteList.xml + ClientFear/...)
+#   ./state        lobby state: audit log, GM list, player records, reports (owned by uid 10001)
+#   ./worker-logs  one ZNetwork proxy log per match-server run (kept 14 days)
+name: fear-online
+
+x-logs: &logs
+  driver: local
+  options:
+    max-size: 10m
+    max-file: "3"
+
+# Match server start-up. LokiServer's default BandwidthTargetServer (256000) is one
+# budget for the whole match, split between the players, so a full room got about
+# 2 KB/s each; 16 x 256000 lets every player use the per-client default. The image's
+# launch script is reused with that setting appended, and the worker refuses to start
+# if the edit fails. Each run's proxy log is kept in /logs (the /work tmpfs is emptied
+# on every restart).
+x-loki-entrypoint: &loki_entrypoint
+  - /bin/sh
+  - -ec
+  - |
+    export LOKI_LOBBY_IP="$$(getent ahostsv4 fear-service | awk 'NR == 1 { print $$1 }')"
+    test -n "$$LOKI_LOBBY_IP"
+    script="$$(sed 's/+errorlog 1$$/+errorlog 1 +BandwidthTargetServer 4096000/' /usr/local/bin/fear-loki)"
+    case "$$script" in *BandwidthTargetServer*) ;; *) echo "fear-loki: bandwidth setting not applied" >&2; exit 1 ;; esac
+    if [ -d /logs ] && [ -w /logs ]; then
+      find /logs -name 'znetwork_proxy-*.log' -mtime +14 -delete 2>/dev/null || true
+      log="/logs/znetwork_proxy-$${LOKI_PORT:-27901}-$$(date -u +%Y%m%dT%H%M%SZ).log"
+      mkdir -p /work/Game && : > "$$log" && ln -sf "$$log" /work/Game/znetwork_proxy.log
+    fi
+    exec /bin/sh -ec "$$script"
+
+x-loki: &loki
+  build: ./worker
+  image: fear-loki-wine:latest
+  init: true
+  restart: unless-stopped
+  logging: *logs
+  tmpfs:
+    - /work:uid=10002,gid=10002,mode=0700
+  volumes:
+    - ./game:/game:ro
+    - ./worker-logs:/logs
+  entrypoint: *loki_entrypoint
+  # With a Linux 6.14+ host kernel and the ntsync module loaded, uncomment to let
+  # Wine use /dev/ntsync (much less CPU per match server):
+  # devices:
+  #   - /dev/ntsync:/dev/ntsync
+  depends_on:
+    fear-service:
+      condition: service_healthy
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    logging: *logs
+    command: ["--auth"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}
+      MONGO_INITDB_DATABASE: fear_online
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?set MONGO_APP_PASSWORD in .env}
+    # mongod only listens once it can serve, so a TCP connect is enough (mongosh
+    # costs a few CPU-seconds per check).
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/27017"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 2s
+      retries: 3
+    volumes:
+      - mongo-data:/data/db
+      - ./mongo-init.sh:/docker-entrypoint-initdb.d/10-create-fear-user.sh:ro
+    # No ports: only the lobby (same Docker network) reaches the database.
+
+  fear-service:
+    build:
+      context: ../server
+      dockerfile: docker/Dockerfile
+      target: release
+    image: fear-lobby:latest
+    restart: unless-stopped
+    logging: *logs
+    env_file:
+      - path: ./lobby.env
+        required: false
+    environment:
+      SERVICE_NAME: FEAR Online Server
+      APPLICATION_ENV: PRODUCTION
+      PORT: "8080"
+      LOGIN_SERVER_IP: ${PUBLIC_IP:?set PUBLIC_IP in .env}
+      LOGIN_SERVER_PORT: "30003"
+      LOGIN_SECURITY: strict
+      STEAM_API_KEY: ${STEAM_API_KEY:-}
+      GM_STEAM_IDS: ${GM_STEAM_IDS:-}
+      MONGODB_URI: mongodb://fear:${MONGO_APP_PASSWORD}@mongo:27017/fear_online?authSource=fear_online
+      MONGODB_DATABASE: fear_online
+      AUDIT_LOG: /app/state/audit.jsonl
+      GM_FILE: /app/state/gms.json
+      PLAYER_LOG_DIR: /app/state/player-records
+      EVENTS_FILE: /app/state/events.json
+      REPORTS_FILE: /app/state/reports.jsonl
+      # Launcher patches (GUIDE.md step 7). Leave PATCH_OVERLAY_DIR empty until
+      # ./patch holds a PrerequisiteList.xml.
+      PATCH_OVERLAY_DIR: ${PATCH_OVERLAY_DIR:-}
+      IMPORT_FEAR2_MAPS: ${IMPORT_FEAR2_MAPS:-}
+    ports:
+      - "${BIND_IP:-0.0.0.0}:8080:8080/tcp"
+      - "${BIND_IP:-0.0.0.0}:30003:30003/tcp"
+    volumes:
+      - ./state:/app/state
+      - ./patch:/app/patch:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/alive"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 2s
+      retries: 3
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  loki:
+    <<: *loki
+    environment:
+      LOKI_PUBLIC_IP: ${PUBLIC_IP}
+      LOKI_PORT: "27901"
+      TZ: UTC
+    ports:
+      - "${BIND_IP:-0.0.0.0}:27901:27901/udp"
+
+  loki-2:
+    <<: *loki
+    environment:
+      LOKI_PUBLIC_IP: ${PUBLIC_IP}
+      LOKI_PORT: "27902"
+      TZ: UTC
+    ports:
+      - "${BIND_IP:-0.0.0.0}:27902:27902/udp"
+
+  loki-3:
+    <<: *loki
+    environment:
+      LOKI_PUBLIC_IP: ${PUBLIC_IP}
+      LOKI_PORT: "27903"
+      TZ: UTC
+    ports:
+      - "${BIND_IP:-0.0.0.0}:27903:27903/udp"
+
+volumes:
+  mongo-data:

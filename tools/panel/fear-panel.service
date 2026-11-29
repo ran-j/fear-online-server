@@ -1,0 +1,25 @@
+[Unit]
+Description=FEAR Online admin panel (HTTPS)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/fear-panel/fear_panel.py serve
+Restart=on-failure
+RestartSec=5
+# Root because it runs docker and nsenter into the lobby's network namespace.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=read-only
+ProtectSystem=full
+ReadWritePaths=/var/log /etc/fear-panel /root/.docker
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=no
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryMax=256M
+CPUQuota=50%
+
+[Install]
+WantedBy=multi-user.target

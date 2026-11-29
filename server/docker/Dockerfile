@@ -5,7 +5,7 @@ ARG SERVICE_PATH=fear-online-server
 ## Stage: Base
 ##
 ##
-FROM golang:1.17-alpine AS base
+FROM golang:1.22-alpine AS base
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
@@ -37,8 +37,11 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /go-service 
 ##
 FROM alpine:3.19 AS release
 RUN apk add --no-cache ca-certificates \
-    && adduser -D -H -u 10001 fear
+    && adduser -D -H -u 10001 fear \
+    && mkdir /app \
+    && chown fear:fear /app
 COPY --from=builder /go-service /usr/local/bin/go-service
+WORKDIR /app
 USER fear
 EXPOSE 8080 30003
 ENTRYPOINT ["/usr/local/bin/go-service"]
