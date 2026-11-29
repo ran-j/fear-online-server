@@ -1,0 +1,11 @@
+[Unit]
+Description=Announce F.E.A.R. Online client updates
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/fear-online
+StateDirectory=fear-client-update-notice
+ExecStart=/usr/bin/python3 /opt/fear-online/announce-client-update.py
+TimeoutStartSec=45

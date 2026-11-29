@@ -32,11 +32,11 @@ func (c *Clan) chat(session *Session, msg Message) error {
 	text, _, err := ReadProudString(msg.Body, 0)
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: malformed chat body=%x: %v", msg.Body, err))
-		return c.refuseChat(session)
+		return c.refuseChat(session, reasonBadState)
 	}
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return c.refuseChat(session)
+		return c.refuseChat(session, reasonBadState)
 	}
 	if len(text) > maxChatLength {
 		text = text[:maxChatLength]
@@ -47,7 +47,7 @@ func (c *Clan) chat(session *Session, msg Message) error {
 	clan, found, err := c.clans.Find(ctx, player.ClanName)
 	if err != nil || !found {
 		c.logger.Info(fmt.Sprintf("clan: %s talked with no clan behind them", player.Name))
-		return c.refuseChat(session)
+		return c.refuseChat(session, reasonClanNotFound)
 	}
 
 	if err := session.SendPlain(Message{ID: rmiAnswerClanChatOK}); err != nil {
@@ -58,6 +58,6 @@ func (c *Clan) chat(session *Session, msg Message) error {
 	return nil
 }
 
-func (c *Clan) refuseChat(session *Session) error {
-	return session.SendPlain(Message{ID: rmiAnswerClanChatFail, Body: appendUint32(nil, 0)})
+func (c *Clan) refuseChat(session *Session, reason uint32) error {
+	return session.SendPlain(Message{ID: rmiAnswerClanChatFail, Body: appendUint32(nil, reason)})
 }

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>FEAR Online Admin</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="dot" id="live-dot"></span> FEAR Online <span class="muted">admin</span></div>
+  <div class="who" id="who" hidden>
+    <span id="who-name"></span>
+    <button class="ghost small" id="logout">Log out</button>
+  </div>
+</header>
+
+<main id="login-view" class="login" hidden>
+  <form id="login-form" class="card login-card" autocomplete="on">
+    <h1>Sign in</h1>
+    <label>Name <input name="user" id="login-user" autocomplete="username" required maxlength="24"></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit" class="primary">Sign in</button>
+    <p class="error" id="login-error" role="alert"></p>
+  </form>
+</main>
+
+<main id="app-view" class="grid" hidden>
+  <section class="tiles">
+    <div class="tile"><div class="label">Players online</div><div class="big" id="t-players">–</div><div class="sub" id="t-players-sub"></div></div>
+    <div class="tile"><div class="label">CPU</div><div class="big" id="t-cpu">–</div><div class="bar"><i id="b-cpu"></i></div><div class="sub" id="t-cpu-sub"></div></div>
+    <div class="tile"><div class="label">Memory</div><div class="big" id="t-mem">–</div><div class="bar"><i id="b-mem"></i></div><div class="sub" id="t-mem-sub"></div></div>
+    <div class="tile"><div class="label">Disk</div><div class="big" id="t-disk">–</div><div class="bar"><i id="b-disk"></i></div><div class="sub" id="t-up"></div></div>
+  </section>
+
+  <p class="banner" id="lobby-error" hidden></p>
+
+  <section class="card span2">
+    <div class="card-head"><h2>Players</h2><span class="muted" id="p-count"></span></div>
+    <div class="table-wrap">
+      <table id="players">
+        <thead><tr><th>Name</th><th>Lv</th><th>Where</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="empty" id="players-empty" hidden>Nobody is online.</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Servers</h2></div>
+    <ul class="servers" id="servers"></ul>
+    <div class="restart">
+      <label class="check"><input type="checkbox" id="warn" checked> Warn players first (5 min countdown)</label>
+      <div class="row">
+        <button class="danger" data-restart="workers">Restart match servers</button>
+        <button class="danger" data-restart="lobby">Restart everything</button>
+      </div>
+      <p class="hint">Match servers: ends running matches, lobby stays up. Everything: also restarts the lobby, so every player is disconnected.</p>
+    </div>
+    <div class="job" id="job" hidden>
+      <div class="card-head"><h3 id="job-title"></h3><button class="ghost small" id="job-cancel">Cancel</button></div>
+      <pre id="job-lines"></pre>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Rooms</h2><span class="muted" id="r-count"></span></div>
+    <ul class="rooms" id="rooms"></ul>
+    <p class="empty" id="rooms-empty" hidden>No open rooms.</p>
+  </section>
+
+  <section class="card span2">
+    <div class="card-head"><h2>Console</h2>
+      <div class="chips">
+        <button class="chip" data-cmd="/help">/help</button>
+        <button class="chip" data-cmd="/bans">/bans</button>
+        <button class="chip" data-cmd="/gm list">/gm list</button>
+      </div>
+    </div>
+    <pre class="console" id="console" aria-live="polite"></pre>
+    <form id="console-form" class="row">
+      <input id="console-input" placeholder="/ban Name 7 reason · /mute Name · /give Name 123 · /notice text" autocomplete="off" maxlength="500">
+      <button type="submit" class="primary">Run</button>
+    </form>
+    <form id="notice-form" class="row">
+      <input id="notice-input" placeholder="Server notice to everyone online" maxlength="300">
+      <button type="submit">Send notice</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Player reports</h2></div>
+    <ul class="feed" id="reports"></ul>
+    <p class="empty" id="reports-empty" hidden>No reports.</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Activity</h2></div>
+    <ul class="feed" id="activity"></ul>
+  </section>
+</main>
+
+<dialog id="ban-dialog">
+  <form method="dialog" id="ban-form">
+    <h3>Ban <span id="ban-name"></span></h3>
+    <label>Length
+      <select id="ban-days">
+        <option value="1">1 day</option>
+        <option value="3">3 days</option>
+        <option value="7" selected>7 days</option>
+        <option value="30">30 days</option>
+        <option value="-1">Permanent</option>
+      </select>
+    </label>
+    <label>Reason <input id="ban-reason" required maxlength="200" placeholder="Shown in the ban list"></label>
+    <div class="row end">
+      <button type="button" class="ghost" data-close>Cancel</button>
+      <button value="ok" class="danger">Ban</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirm-dialog">
+  <form method="dialog">
+    <h3 id="confirm-title"></h3>
+    <p id="confirm-text"></p>
+    <div class="row end">
+      <button type="button" class="ghost" data-close>Cancel</button>
+      <button value="ok" class="danger" id="confirm-ok">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

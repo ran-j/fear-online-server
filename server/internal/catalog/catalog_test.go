@@ -12,9 +12,9 @@ func TestLoad(t *testing.T) {
 	loaded, err := catalog.Load()
 	assert.NoError(t, err)
 
-	t.Run("row counts match the extracted CSVs", func(t *testing.T) {
+	t.Run("row counts match the bundled CSVs", func(t *testing.T) {
 		assert.Len(t, loaded.Items, 1295)
-		assert.Len(t, loaded.Maps, 25)
+		assert.Len(t, loaded.Maps, 72)
 		assert.Len(t, loaded.Classes, 75)
 		assert.Len(t, loaded.Recipes, 18)
 	})

@@ -3,6 +3,7 @@ package proudnet
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"time"
 
@@ -97,29 +98,73 @@ func (i *Items) Register(server *Server) {
 	server.Handle(rmiRequestIncPerkSlot, i.perkIncreaseSlot)
 }
 
+// perkEquip mounts a psionic on a character:
+//
+//	0x9AB4 RequestEquipPerkItem [u16 character serial][u8 slot 0x51-0x53][u16 psionic serial]
+//	0x9B1B AnswerEquipPerkItem  the same three fields
 func (i *Items) perkEquip(session *Session, msg Message) error {
 	i.logger.Info(fmt.Sprintf("perk: RequestEquipPerkItem body=%x len=%d", msg.Body, len(msg.Body)))
-	if len(msg.Body) == 2 {
-		serial := binary.LittleEndian.Uint16(msg.Body[:2])
-		if err := i.equipSerial(session, serial, rmiAnswerEquipPerkItem); err != nil {
-			i.logger.Info(fmt.Sprintf("perk: equip serial=%d rejected: %v", serial, err))
-			return session.SendPlain(Message{ID: rmiAnswerEquipPerkFail, Body: int32LE(0)})
-		}
-		return nil
+	player, ok := resolvePlayer(session)
+	if !ok || len(msg.Body) < 5 {
+		return session.SendPlain(Message{ID: rmiAnswerEquipPerkFail, Body: appendUint32(nil, reasonBadState)})
 	}
-	return i.attach(session, msg, kindPerk, rmiAnswerEquipPerkItem, rmiAnswerEquipPerkFail)
+	character := binary.LittleEndian.Uint16(msg.Body[:2])
+	slot := msg.Body[2]
+	perkSerial := binary.LittleEndian.Uint16(msg.Body[3:5])
+
+	ctx, cancel := context5s()
+	defer cancel()
+	updated, perk, err := i.players.AttachPerk(ctx, player.SteamID, character, slot, perkSerial)
+	if err != nil {
+		i.logger.Info(fmt.Sprintf("perk: equip %d on character %d slot 0x%02x rejected: %v", perkSerial, character, slot, err))
+		return failWith(session, rmiAnswerEquipPerkFail, err)
+	}
+	updatePlayer(session, updated)
+	mounted := models.AttachedItem{ParentSerial: character, ChildSerial: perkSerial, Slot: slot}
+	if err := session.SendPlain(Message{ID: rmiSendSlot, Body: slotRow(mounted, perk.ItemIndex, slotActive)}); err != nil {
+		return err
+	}
+	i.logger.Info(fmt.Sprintf("perk: %s mounted %d (item %d) on character %d slot 0x%02x", player.Name, perkSerial, perk.ItemIndex, character, slot))
+	return session.SendPlain(Message{ID: rmiAnswerEquipPerkItem, Body: msg.Body[:5]})
 }
 
+// perkBreak empties a psionic slot:
+//
+//	0x9AB5 RequestBreakPerkItem [u16 character serial][u8 slot]
+//	0x9B1D AnswerBreakPerkItem  the same two fields
 func (i *Items) perkBreak(session *Session, msg Message) error {
 	i.logger.Info(fmt.Sprintf("perk: RequestBreakPerkItem body=%x len=%d", msg.Body, len(msg.Body)))
-	return i.detach(session, msg, kindPerk, rmiAnswerBreakPerkItem, rmiAnswerBreakPerkFail)
+	player, ok := resolvePlayer(session)
+	if !ok || len(msg.Body) < 3 {
+		return session.SendPlain(Message{ID: rmiAnswerBreakPerkFail, Body: appendUint32(nil, reasonBadState)})
+	}
+	character := binary.LittleEndian.Uint16(msg.Body[:2])
+	slot := msg.Body[2]
+
+	ctx, cancel := context5s()
+	defer cancel()
+	updated, perk, err := i.players.DetachPerk(ctx, player.SteamID, character, slot)
+	if err != nil {
+		i.logger.Info(fmt.Sprintf("perk: clear character %d slot 0x%02x rejected: %v", character, slot, err))
+		return failWith(session, rmiAnswerBreakPerkFail, err)
+	}
+	updatePlayer(session, updated)
+	mounted := models.AttachedItem{ParentSerial: character, ChildSerial: perk.Serial, Slot: slot}
+	if err := session.SendPlain(Message{ID: rmiSendSlot, Body: slotRow(mounted, perk.ItemIndex, slotInactive)}); err != nil {
+		return err
+	}
+	return session.SendPlain(Message{ID: rmiAnswerBreakPerkItem, Body: msg.Body[:3]})
 }
 
 // TODO: this should cost currency and the unlocked count should persist on the
 // account; for now it is acknowledged so the UI can proceed.
 func (i *Items) perkIncreaseSlot(session *Session, msg Message) error {
 	i.logger.Info(fmt.Sprintf("perk: RequestIncreasePerkSlot body=%x len=%d", msg.Body, len(msg.Body)))
-	return session.SendPlain(Message{ID: rmiAnswerIncPerkSlot, Body: msg.Body})
+	// AnswerIncreasePerkSlotSuccess is [u16 character][u8 slot], the request
+	// echoed (padded when short).
+	body := make([]byte, 3)
+	copy(body, msg.Body)
+	return session.SendPlain(Message{ID: rmiAnswerIncPerkSlot, Body: body})
 }
 
 func (i *Items) gearEquip(session *Session, msg Message) error {
@@ -130,12 +175,71 @@ func (i *Items) gearBreak(session *Session, msg Message) error {
 	return i.detach(session, msg, kindGear, rmiAnswerBreakGearItem, rmiAnswerBreakGearFail)
 }
 
+// equipCustom is RequestEquipCustomItem: [u16 part serial] and nothing else
+// (ZNetwork Send_HANGAR_CUSTOM_EQUIP). The weapon is the one the part belongs
+// to. The answer is the same serial.
 func (i *Items) equipCustom(session *Session, msg Message) error {
-	return i.attach(session, msg, kindCustom, rmiAnswerEquipCustomItem, rmiAnswerEquipCustomFail)
+	player, ok := resolvePlayer(session)
+	if !ok {
+		return fmt.Errorf("%s attach before authentication", kindCustom)
+	}
+	if len(msg.Body) < 2 {
+		i.logger.Info(fmt.Sprintf("%s: attach body too short: %x", kindCustom, msg.Body))
+		return session.SendPlain(Message{ID: rmiAnswerEquipCustomFail, Body: appendUint32(nil, reasonBadState)})
+	}
+	partSerial := binary.LittleEndian.Uint16(msg.Body[:2])
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	updated, part, mounted, displaced, err := i.players.MountPart(ctx, player.SteamID, partSerial)
+	if err != nil {
+		i.logger.Info(fmt.Sprintf("%s: attach %d rejected: %v", kindCustom, partSerial, err))
+		return failWith(session, rmiAnswerEquipCustomFail, err)
+	}
+	updatePlayer(session, updated)
+	for _, other := range displaced {
+		if err := session.SendPlain(Message{ID: rmiSendEquip, Body: customEquipRow(other, slotInactive)}); err != nil {
+			return err
+		}
+	}
+	for _, record := range mounted {
+		if err := session.SendPlain(Message{ID: rmiSendEquip, Body: customEquipRow(record, slotActive)}); err != nil {
+			return err
+		}
+		i.logger.Info(fmt.Sprintf("%s: attached serial=%d item=%d slot=0x%02x to parent=%d",
+			kindCustom, partSerial, part.ItemIndex, part.ItemType, record.ParentSerial))
+	}
+	return session.SendPlain(Message{ID: rmiAnswerEquipCustomItem, Body: msg.Body[:2]})
 }
 
+// breakCustom is RequestBreakCustomItem: [u16 part serial] (ZNetwork
+// Send_HANGAR_CUSTOM_BREAK). The part comes off but stays with its weapon.
 func (i *Items) breakCustom(session *Session, msg Message) error {
-	return i.detach(session, msg, kindCustom, rmiAnswerBreakCustomItem, rmiAnswerBreakCustomFail)
+	player, ok := resolvePlayer(session)
+	if !ok {
+		return fmt.Errorf("%s detach before authentication", kindCustom)
+	}
+	if len(msg.Body) < 2 {
+		i.logger.Info(fmt.Sprintf("%s: detach body too short: %x", kindCustom, msg.Body))
+		return session.SendPlain(Message{ID: rmiAnswerBreakCustomFail, Body: appendUint32(nil, reasonBadState)})
+	}
+	partSerial := binary.LittleEndian.Uint16(msg.Body[:2])
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	updated, part, records, err := i.players.UnmountPart(ctx, player.SteamID, partSerial)
+	if err != nil {
+		i.logger.Info(fmt.Sprintf("%s: detach %d rejected: %v", kindCustom, partSerial, err))
+		return failWith(session, rmiAnswerBreakCustomFail, err)
+	}
+	updatePlayer(session, updated)
+	for _, record := range records {
+		if err := session.SendPlain(Message{ID: rmiSendEquip, Body: customEquipRow(record, slotInactive)}); err != nil {
+			return err
+		}
+		i.logger.Info(fmt.Sprintf("%s: detached serial=%d slot=0x%02x from parent=%d", kindCustom, partSerial, part.ItemType, record.ParentSerial))
+	}
+	return session.SendPlain(Message{ID: rmiAnswerBreakCustomItem, Body: msg.Body[:2]})
 }
 
 func (i *Items) attach(session *Session, msg Message, kind string, okID, failID uint16) error {
@@ -145,7 +249,7 @@ func (i *Items) attach(session *Session, msg Message, kind string, okID, failID 
 	}
 	if len(msg.Body) < 4 {
 		i.logger.Info(fmt.Sprintf("%s: attach body too short: %x", kind, msg.Body))
-		return session.SendPlain(Message{ID: failID, Body: int32LE(0)})
+		return session.SendPlain(Message{ID: failID, Body: appendUint32(nil, reasonBadState)})
 	}
 	parentSerial := binary.LittleEndian.Uint16(msg.Body[:2])
 	childSerial := binary.LittleEndian.Uint16(msg.Body[2:4])
@@ -155,7 +259,7 @@ func (i *Items) attach(session *Session, msg Message, kind string, okID, failID 
 	updated, child, err := i.players.Attach(ctx, player.SteamID, parentSerial, childSerial)
 	if err != nil {
 		i.logger.Info(fmt.Sprintf("%s: attach %d->%d rejected: %v", kind, childSerial, parentSerial, err))
-		return session.SendPlain(Message{ID: failID, Body: int32LE(0)})
+		return failWith(session, failID, err)
 	}
 	updatePlayer(session, updated)
 
@@ -174,7 +278,7 @@ func (i *Items) detach(session *Session, msg Message, kind string, okID, failID 
 	}
 	if len(msg.Body) < 4 {
 		i.logger.Info(fmt.Sprintf("%s: detach body too short: %x", kind, msg.Body))
-		return session.SendPlain(Message{ID: failID, Body: int32LE(0)})
+		return session.SendPlain(Message{ID: failID, Body: appendUint32(nil, reasonBadState)})
 	}
 	parentSerial := binary.LittleEndian.Uint16(msg.Body[:2])
 	childSerial := binary.LittleEndian.Uint16(msg.Body[2:4])
@@ -184,7 +288,7 @@ func (i *Items) detach(session *Session, msg Message, kind string, okID, failID 
 	updated, child, err := i.players.Detach(ctx, player.SteamID, parentSerial, childSerial)
 	if err != nil {
 		i.logger.Info(fmt.Sprintf("%s: detach %d from %d rejected: %v", kind, childSerial, parentSerial, err))
-		return session.SendPlain(Message{ID: failID, Body: int32LE(0)})
+		return failWith(session, failID, err)
 	}
 	updatePlayer(session, updated)
 
@@ -222,7 +326,7 @@ func (i *Items) buyCustom(session *Session, msg Message) error {
 		return fmt.Errorf("buy custom before authentication")
 	}
 	if len(msg.Body) < 6 {
-		return session.SendPlain(Message{ID: rmiAnswerBuyCustomItemFail, Body: int32LE(0)})
+		return session.SendPlain(Message{ID: rmiAnswerBuyCustomItemFail, Body: appendUint32(nil, reasonBadState)})
 	}
 	weaponSerial := binary.LittleEndian.Uint16(msg.Body[:2])
 	itemIndex := binary.LittleEndian.Uint32(msg.Body[2:6])
@@ -232,7 +336,7 @@ func (i *Items) buyCustom(session *Session, msg Message) error {
 	result, err := i.players.BuyCustomPart(ctx, player.SteamID, weaponSerial, itemIndex)
 	if err != nil {
 		i.logger.Info(fmt.Sprintf("custom: buy rejected part=%d: %v", itemIndex, err))
-		return session.SendPlain(Message{ID: rmiAnswerBuyCustomItemFail, Body: int32LE(0)})
+		return failWith(session, rmiAnswerBuyCustomItemFail, err)
 	}
 	updatePlayer(session, result.Player)
 	i.logger.Info(fmt.Sprintf("custom: bought part=%d serial=%d mounted on weapon=%d slot=0x%02x point=%d cash=%d",
@@ -243,6 +347,14 @@ func (i *Items) buyCustom(session *Session, msg Message) error {
 	if err := i.completeDeltas(session, result); err != nil {
 		return err
 	}
+	// A part the new one pushed out of its slot is still the weapon's, off.
+	for _, other := range result.Player.Attachments {
+		if other.Off && other.ParentSerial == weaponSerial && other.Slot == result.Item.ItemType && other.ChildSerial != result.Item.Serial {
+			if err := session.SendPlain(Message{ID: rmiSendEquip, Body: customEquipRow(other, slotInactive)}); err != nil {
+				return err
+			}
+		}
+	}
 	if err := i.sendAttachment(session, weaponSerial, result.Item, slotActive); err != nil {
 		return err
 	}
@@ -251,11 +363,18 @@ func (i *Items) buyCustom(session *Session, msg Message) error {
 	return session.SendPlain(Message{ID: rmiAnswerBuyCustomItem, Body: ack})
 }
 
-func (i *Items) completePurchase(session *Session, result services.BuyResult, answerID uint16) error {
+// completePurchase sends the deltas, then the answer: AnswerBuyItemSuccess
+// (0x98C1) is [u16 serial][u32 item index bought]. The menu's ItemBuyOk gets
+// both; the index picks the "bought" popup and tells the clan mark window
+// its Clan Mark Change ticket arrived. Without it the client read garbage,
+// the clan mark window never saw the ticket, and the menu could lock up.
+func (i *Items) completePurchase(session *Session, result services.BuyResult, answerID uint16, itemIndex uint32) error {
 	if err := i.completeDeltas(session, result); err != nil {
 		return err
 	}
-	return session.SendPlain(Message{ID: answerID, Body: appendUint16(nil, result.Item.Serial)})
+	ack := appendUint16(nil, result.Item.Serial)
+	ack = appendUint32(ack, itemIndex)
+	return session.SendPlain(Message{ID: answerID, Body: ack})
 }
 
 func (i *Items) completeDeltas(session *Session, result services.BuyResult) error {
@@ -295,7 +414,7 @@ func (i *Items) buy(session *Session, msg Message) error {
 		return fmt.Errorf("buy before authentication")
 	}
 	if len(msg.Body) < 4 {
-		return session.SendPlain(Message{ID: rmiAnswerBuyItemFail, Body: int32LE(0)})
+		return session.SendPlain(Message{ID: rmiAnswerBuyItemFail, Body: appendUint32(nil, reasonBadState)})
 	}
 	itemIndex := binary.LittleEndian.Uint32(msg.Body[:4])
 
@@ -304,11 +423,11 @@ func (i *Items) buy(session *Session, msg Message) error {
 	result, err := i.players.Buy(ctx, player.SteamID, itemIndex)
 	if err != nil {
 		i.logger.Info(fmt.Sprintf("store: buy rejected item=%d: %v", itemIndex, err))
-		return session.SendPlain(Message{ID: rmiAnswerBuyItemFail, Body: int32LE(0)})
+		return failWith(session, rmiAnswerBuyItemFail, err)
 	}
 	updatePlayer(session, result.Player)
 	i.logger.Info(fmt.Sprintf("store: bought item=%d serial=%d new=%t price=%d point=%d cash=%d", itemIndex, result.Item.Serial, result.IsNew, result.Price, result.Player.Point, result.Player.Cash))
-	return i.completePurchase(session, result, rmiAnswerBuyItem)
+	return i.completePurchase(session, result, rmiAnswerBuyItem, itemIndex)
 }
 
 func (i *Items) equip(session *Session, msg Message) error {
@@ -353,16 +472,22 @@ func (i *Items) craft(session *Session, msg Message) error {
 		return fmt.Errorf("craft before authentication")
 	}
 	if len(msg.Body) < 4 {
-		return i.failCraft(session)
+		return i.failCraft(session, player, 0, services.ErrRecipeUnknown)
 	}
 	recipeID := binary.LittleEndian.Uint32(msg.Body[:4])
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	result, err := i.players.Craft(ctx, player.SteamID, recipeID)
+	// RequestRecipeItem is [u32 recipe][u16 x6], the material stacks the
+	// player picked (0 for an empty slot).
+	var picked []uint16
+	for off := 4; off+2 <= len(msg.Body) && len(picked) < 6; off += 2 {
+		picked = append(picked, binary.LittleEndian.Uint16(msg.Body[off:]))
+	}
+	result, err := i.players.Craft(ctx, player.SteamID, recipeID, picked...)
 	if err != nil {
 		i.logger.Info(fmt.Sprintf("craft: rejected recipe=%d: %v", recipeID, err))
-		return i.failCraft(session)
+		return i.failCraft(session, player, recipeID, err)
 	}
 	updatePlayer(session, result.Player)
 
@@ -393,11 +518,39 @@ func (i *Items) craft(session *Session, msg Message) error {
 	return session.SendPlain(Message{ID: rmiAnswerRecipeItem, Body: ack})
 }
 
-// TODO: the failure code is 0, which the client renders as the generic "An
-// unspecified error occurred" (a Loki.strdb message) — it reads like a backend
-// fault. The real per-reason codes (insufficient materials / level / funds) are a
-// numeric enum in the original GameServer's HANGAR_RECIPE_ITEM handler, still
-// unmapped for now
-func (i *Items) failCraft(session *Session) error { //TODO error enum
-	return session.SendPlain(Message{ID: rmiAnswerRecipeItemFail, Body: int32LE(0)})
+// failCraft answers a refused craft with its Loki.strdb reason. A missing
+// material names its slot ("Not Enough 2nd Material." = 55322: 55312 + 10 per
+// slot), a short purse is 55327 "Not Enough Game Point.", the rest map
+// through reasonFor.
+func (i *Items) failCraft(session *Session, player models.Player, recipeID uint32, err error) error {
+	reason := reasonFor(err)
+	switch {
+	case errors.Is(err, services.ErrInsufficientFunds):
+		reason = reasonNotEnoughPoints
+	case errors.Is(err, services.ErrMaterialMissing):
+		if recipe, ok := i.players.Catalog().Recipes[recipeID]; ok {
+			for slot, m := range recipe.Materials {
+				if ownedUnits(player, m.ItemIndex) < m.Count {
+					reason = reasonMaterialFirst + uint32(10*slot)
+					break
+				}
+			}
+		}
+	}
+	return session.SendPlain(Message{ID: rmiAnswerRecipeItemFail, Body: appendUint32(nil, reason)})
+}
+
+// ownedUnits is how many units of itemIndex the player holds.
+func ownedUnits(player models.Player, itemIndex uint32) int {
+	n := 0
+	for _, item := range player.Inventory {
+		if item.ItemIndex == itemIndex {
+			if item.Value == 0 {
+				n++
+			} else {
+				n += int(item.Value)
+			}
+		}
+	}
+	return n
 }

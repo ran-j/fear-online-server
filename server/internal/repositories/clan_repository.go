@@ -25,6 +25,15 @@ type ClanRepository interface {
 	FindByApplicant(ctx context.Context, steamID string) (models.Clan, bool, error)
 	FindByMark(ctx context.Context, mark [3]int32, excludeName string) (models.Clan, bool, error)
 	SaveMark(ctx context.Context, name string, mark [3]int32, markExtra uint16) error
+	// SaveText stores the clan's notice ("notice") or introduction ("intro").
+	SaveText(ctx context.Context, name, field, text string) error
+	// AddRecord adds one match to the clan's record and to the member's.
+	AddRecord(ctx context.Context, name, steamID string, add models.ClanRecord) error
+	// RankByWins reports how many clans have more wins than wins, and how
+	// many clans there are.
+	RankByWins(ctx context.Context, wins int32) (ahead int64, total int64, err error)
+	// SetRankState stores the clan's rank arrow state.
+	SetRankState(ctx context.Context, name string, state models.RankState) error
 	Delete(ctx context.Context, name string) error
 }
 
@@ -139,4 +148,42 @@ func (r *MongoClanRepository) SearchByName(ctx context.Context, name string, lim
 		return nil, err
 	}
 	return clans, nil
+}
+
+func (r *MongoClanRepository) SaveText(ctx context.Context, name, field, text string) error {
+	if field != "notice" && field != "intro" {
+		return errors.New("unknown clan text field " + field)
+	}
+	_, err := r.collection.UpdateByID(ctx, name, bson.M{"$set": bson.M{field: text}})
+	return err
+}
+
+func (r *MongoClanRepository) AddRecord(ctx context.Context, name, steamID string, add models.ClanRecord) error {
+	inc := bson.M{}
+	for field, value := range map[string]int32{"win": add.Win, "draw": add.Draw, "lose": add.Lose, "kill": add.Kill, "death": add.Death} {
+		if value != 0 {
+			inc["records."+field] = value
+			inc["members.$[m].records."+field] = value
+		}
+	}
+	if len(inc) == 0 {
+		return nil
+	}
+	_, err := r.collection.UpdateByID(ctx, name, bson.M{"$inc": inc},
+		options.Update().SetArrayFilters(options.ArrayFilters{Filters: []interface{}{bson.M{"m.steam_id": steamID}}}))
+	return err
+}
+
+func (r *MongoClanRepository) RankByWins(ctx context.Context, wins int32) (int64, int64, error) {
+	ahead, err := r.collection.CountDocuments(ctx, bson.M{"records.win": bson.M{"$gt": wins}})
+	if err != nil {
+		return 0, 0, err
+	}
+	total, err := r.collection.CountDocuments(ctx, bson.M{})
+	return ahead, total, err
+}
+
+func (r *MongoClanRepository) SetRankState(ctx context.Context, name string, state models.RankState) error {
+	_, err := r.collection.UpdateByID(ctx, name, bson.M{"$set": bson.M{"rank_state": state}})
+	return err
 }

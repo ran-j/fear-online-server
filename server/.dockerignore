@@ -8,6 +8,7 @@
 # Mongo lives inside compose, so the container must take its values from the
 # environment instead.
 .env
+backups/
 
 tmp
 *.log

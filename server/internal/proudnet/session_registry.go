@@ -125,6 +125,20 @@ func (r *SessionRegistry) Presence(steamID string) Presence {
 	return presence
 }
 
+// ChannelCounts is how many distinct players are in each channel.
+func (r *SessionRegistry) ChannelCounts() map[uint8]int {
+	out := map[uint8]int{}
+	if r == nil {
+		return out
+	}
+	for _, steamID := range r.Online() {
+		if channel := r.Presence(steamID).Channel; channel != 0 {
+			out[channel]++
+		}
+	}
+	return out
+}
+
 func (r *SessionRegistry) Online() []string {
 	if r == nil {
 		return nil
@@ -155,6 +169,11 @@ func (r *SessionRegistry) InRoom(number uint16) []*Session {
 
 	inRoom := sessions[:0]
 	for _, session := range sessions {
+		// Dedicated servers are match hosts, not room members: room
+		// broadcasts (user lists, game start, chat) are not for them.
+		if sessionIsDedi(session) {
+			continue
+		}
 		if room := sessionRoom(session); room != nil && room.Number == number {
 			inRoom = append(inRoom, session)
 		}

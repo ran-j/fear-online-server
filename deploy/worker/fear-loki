@@ -1,0 +1,16 @@
+#!/bin/sh
+# Starts one dedicated match server. The game folder (/game, read-only) is linked
+# file by file into the empty /work, so each run starts clean and writes (logs,
+# config) never touch the shared copy. LokiServer then connects to the lobby,
+# waits for a match, hosts it and exits; Docker restarts it for the next one.
+#   LOKI_PUBLIC_IP   address players are told to connect to (required)
+#   LOKI_PORT        this server's UDP game port (default 27901)
+#   LOKI_LOBBY_IP    the lobby (compose.yaml looks up the fear-service container)
+#   LOKI_LOBBY_PORT  the lobby's game-login port (default 30003)
+set -eu
+: "${LOKI_PUBLIC_IP:?set LOKI_PUBLIC_IP}"
+: "${LOKI_PORT:=27901}"
+: "${LOKI_LOBBY_IP:=127.0.0.1}"
+: "${LOKI_LOBBY_PORT:=30003}"
+cp -as /game/. /work/
+exec xvfb-run -a wine ./LokiServer.exe -port "$LOKI_PORT" +GAMEIP "$LOKI_LOBBY_IP" +GAMEPORT "$LOKI_LOBBY_PORT" +DEDIIP "$LOKI_PUBLIC_IP:$LOKI_PORT" -optionsfile 'DediOptions\Dedi.txt' +errorlog 1

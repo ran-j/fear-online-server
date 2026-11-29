@@ -22,7 +22,11 @@ type Channel struct {
 	MaxUsers uint16
 }
 
-func (c Channel) appendTo(dst []byte) []byte {
+func (c Channel) appendTo(dst []byte) []byte { return c.appendWithUsers(dst, 0) }
+
+// appendWithUsers writes the channel row with its current player count (the
+// channel page's nChannelUserCount against nChannelMaxUserCount).
+func (c Channel) appendWithUsers(dst []byte, users int) []byte {
 	dst = appendUint32(dst, uint32(c.ServerID))
 	dst = append(dst, c.ID, c.Kind)
 	dst = WriteProudString(dst, c.Name)
@@ -30,7 +34,10 @@ func (c Channel) appendTo(dst []byte) []byte {
 	dst = appendUint16(dst, c.Port)
 	dst = WriteProudString(dst, c.Host) // alternate
 	dst = appendUint16(dst, c.Port)
-	dst = appendUint16(dst, 0) // current users
+	if users > 0xFFFF {
+		users = 0xFFFF
+	}
+	dst = appendUint16(dst, uint16(users))
 	dst = appendUint16(dst, c.MaxUsers)
 	return dst
 }
@@ -38,6 +45,7 @@ func (c Channel) appendTo(dst []byte) []byte {
 func (h *Handlers) joinChannel(session *Session, _ Message) error {
 	if len(h.channels) > 0 {
 		setSessionChannel(session, h.channels[0].ID)
+		clanPresence(session, rmiClanNotifyJoinChannel, h.channels[0].ID)
 	}
 	return session.SendPlain(Message{ID: rmiAnswerChannelJoin, Body: []byte{1}})
 }
@@ -51,8 +59,9 @@ func (h *Handlers) requestChannelList(session *Session, _ Message) error {
 
 func (h *Handlers) sendChannelList(session *Session) error {
 	body := EncodeVarInt(len(h.channels))
+	counts := h.sessions.ChannelCounts()
 	for _, channel := range h.channels {
-		body = channel.appendTo(body)
+		body = channel.appendWithUsers(body, counts[channel.ID])
 	}
 	h.logger.Info(fmt.Sprintf("login: advertising %d channel(s)", len(h.channels)))
 	return session.SendPlain(Message{ID: rmiSendChannelList, Body: body})

@@ -2,8 +2,11 @@ package proudnet
 
 import (
 	"fmt"
+	"strings"
+	"time"
 
 	"go-service-template/internal/catalog"
+	"go-service-template/internal/models"
 	"go-service-template/internal/services"
 	"go-service-template/pkg/logger"
 )
@@ -37,24 +40,73 @@ const (
 )
 
 type Lobby struct {
-	logger   logger.Interface
-	catalog  *catalog.Catalog
-	players  *services.PlayerService
-	rooms    *RoomRegistry
-	sessions *SessionRegistry
-	gameHost string
-	gamePort uint16
-	tickets  *matchTickets
-	matches  *matchSessions
+	logger  logger.Interface
+	catalog *catalog.Catalog
+	players *services.PlayerService
+	clans   *services.ClanService
+	// eventPickup is the item an in-match event pickup grants (0 = none).
+	eventPickup uint32
+	// eventDrop is the event item matches drop (NotifyInGameItem).
+	eventDrop EventDrop
+	// hits records a RequestHitCount report (Progression.recordHitCount).
+	hits       Handler
+	rooms      *RoomRegistry
+	sessions   *SessionRegistry
+	gameHost   string
+	gamePort   uint16
+	tickets    *matchTickets
+	matches    *matchSessions
+	welcome    string
+	audit      *auditLog
+	queue      *rankedQueue
+	pveTickets bool
+	dedis      *DediPool
+	// after schedules delayed work (time.AfterFunc; tests replace it).
+	after   func(time.Duration, func())
+	gradeOf func(models.Player) uint8
+	events  *Events
 }
 
+// UseDedicated hands new matches to free dedicated servers in pool.
+// UseGrades sets how a player's account grade (GM = manager) is decided for
+// their match row.
+func (l *Lobby) UseGrades(f func(models.Player) uint8) { l.gradeOf = f }
+
+// UseEvents makes match pay include the running events' bonuses.
+func (l *Lobby) UseEvents(e *Events) { l.events = e }
+
+func (l *Lobby) UseDedicated(pool *DediPool) {
+	l.dedis = pool
+	if pool != nil {
+		pool.onLost = l.dediLost
+	}
+}
+
+// dediLost: the dedicated server hosting room's match went away (crashed,
+// lost its connection or disconnected) before the match ended. Nobody can
+// carry the match on, so it is broken off like a listen host leaving.
+func (l *Lobby) dediLost(room *Room, server *Session) {
+	l.matches.forget(server) // the players are told; the dead server is not
+	if room.Dedicated && room.InMatch() {
+		l.breakMatch(room, "its dedicated server went away")
+	}
+}
+
+// UseHitRecords has hit count reports saved to the player's record.
+func (l *Lobby) UseHitRecords(p *Progression) { l.hits = p.recordHitCount }
+
+// UseClans lets matches count toward clan records.
+func (l *Lobby) UseClans(clans *services.ClanService) { l.clans = clans }
+
 func NewLobby(logger logger.Interface, gameCatalog *catalog.Catalog, players *services.PlayerService, rooms *RoomRegistry) *Lobby {
-	return &Lobby{logger: logger, catalog: gameCatalog, players: players, rooms: rooms, tickets: newMatchTickets(), matches: newMatchSessions()}
+	return &Lobby{
+		eventDrop: DefaultEventDrop, logger: logger, catalog: gameCatalog, players: players, rooms: rooms, tickets: newMatchTickets(), matches: newMatchSessions(), queue: newRankedQueue()}
 }
 
 func (l *Lobby) Register(server *Server) {
 	l.sessions = server.Sessions()
 	l.gameHost, l.gamePort = server.host, server.port
+	server.OnRelease(l.releaseMatchSession)
 	server.Handle(rmiRequestLobbyJoin, l.join)
 	server.Handle(rmiRequestLobbyLeave, l.leave)
 	server.Handle(rmiRequestLobbyList, l.lobbyList)
@@ -64,6 +116,13 @@ func (l *Lobby) Register(server *Server) {
 	server.Handle(rmiRequestRoomCreate, l.createRoom)
 	server.Handle(rmiRequestRoomLeave, l.leaveRoom)
 	server.Handle(rmiRequestRoomReady, l.ready)
+	server.Handle(rmiRequestRoomSetting, l.roomSetting)
+	server.Handle(rmiRequestTeamChange, l.teamChange)
+	server.Handle(rmiRequestQuickJoin, l.quickJoin)
+	l.registerGameModes(server)
+	l.registerRanked(server)
+	l.registerInvites(server)
+	go l.lobbyBroadcastLoop()
 
 	server.Handle(rmiRequestRoomJoin, l.joinRoom)
 	server.Handle(rmiRequestGameStart, l.gameStart)
@@ -84,7 +143,7 @@ func (l *Lobby) Register(server *Server) {
 	server.Handle(rmiRequestGameLeave, l.matchLeave)
 	server.Handle(rmiRequestUserEquip, l.userEquip)
 	server.Handle(rmiRequestChangeWeapon, l.changeWeapon)
-	server.Handle(rmiRequestRefreshRoomList, l.roomList)
+	server.Handle(rmiRequestRefreshRoomList, l.refreshRoomList)
 }
 
 func (l *Lobby) join(session *Session, msg Message) error {
@@ -92,7 +151,22 @@ func (l *Lobby) join(session *Session, msg Message) error {
 	if err := session.SendPlain(Message{ID: rmiAnswerLobbyJoin, Body: []byte{1}}); err != nil {
 		return err
 	}
-	return session.SendPlain(Message{ID: rmiNotifyOpenMapList, Body: l.openMapList()})
+	clanPresence(session, rmiClanNotifyJoinLobby, 1)
+	if err := session.SendPlain(Message{ID: rmiNotifyOpenMapList, Body: l.openMapList()}); err != nil {
+		return err
+	}
+	if err := session.SendPlain(Message{ID: rmiNotifyModeMapList, Body: modeMapList(l.modeMapCounts())}); err != nil {
+		return err
+	}
+	if l.welcome == "" {
+		return nil
+	}
+	return session.SendPlain(Message{ID: rmiNotifyChat, Body: noticeRow(l.welcome)})
+}
+
+// SetWelcomeNotice sets the server notice shown to everyone entering the lobby.
+func (l *Lobby) SetWelcomeNotice(text string) {
+	l.welcome = strings.TrimSpace(text)
 }
 
 func (l *Lobby) leave(session *Session, _ Message) error {
@@ -125,13 +199,6 @@ func (l *Lobby) clanRoomList(session *Session, _ Message) error {
 		return err
 	}
 	return session.SendPlain(Message{ID: rmiSendClanRoomList, Body: empty})
-}
-
-func (l *Lobby) userList(session *Session, _ Message) error {
-	if err := session.SendPlain(Message{ID: rmiAnswerLobbyUserList}); err != nil {
-		return err
-	}
-	return session.SendPlain(Message{ID: rmiSendLobbyUserList, Body: empty})
 }
 
 func (l *Lobby) openMapList() []byte {

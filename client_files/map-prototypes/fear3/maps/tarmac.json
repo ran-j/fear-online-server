@@ -1,0 +1,10 @@
+[
+  {
+    "name": "Tarmac",
+    "key": "FEAR3_WU4_Tarmac",
+    "world": "worlds\\mp\\f3\\tarmac\\tarmac.wld",
+    "tdm": 544,
+    "ffa": 9544,
+    "order": 9904
+  }
+]

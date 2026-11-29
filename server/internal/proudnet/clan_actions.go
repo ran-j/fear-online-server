@@ -75,7 +75,7 @@ func (c *Clan) deleteClan(session *Session, _ Message) error {
 	clan, err := c.clans.Disband(ctx, player)
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: %s could not delete %q: %v", player.Name, player.ClanName, err))
-		return session.SendPlain(Message{ID: rmiAnswerDeleteFail})
+		return failWith(session, rmiAnswerDeleteFail, err)
 	}
 
 	c.logger.Info(fmt.Sprintf("clan: %s deleted %q (%d member(s), %d pending)", player.Name, clan.Name, len(clan.Members), len(clan.Applicants)))
@@ -90,6 +90,9 @@ func (c *Clan) deleteClan(session *Session, _ Message) error {
 		Message{ID: rmiSendClearMember},
 		Message{ID: rmiSendClearClanInfo},
 	)
+	for _, member := range clan.Members {
+		c.sendTo(member.SteamID, userClearClan(member.SteamID))
+	}
 	// Anyone still queued is waiting on a clan that no longer exists.
 	for _, applicant := range clan.Applicants {
 		c.sendTo(applicant.SteamID, Message{ID: rmiSendClearRequestInfo})
@@ -100,7 +103,7 @@ func (c *Clan) deleteClan(session *Session, _ Message) error {
 func (c *Clan) acceptMember(session *Session, msg Message) error {
 	player, applicantID, ok := c.actorAndID(session, msg)
 	if !ok {
-		return session.SendPlain(Message{ID: rmiAnswerAcceptFail})
+		return session.SendPlain(Message{ID: rmiAnswerAcceptFail, Body: appendUint32(nil, reasonBadState)})
 	}
 
 	ctx, cancel := c.context()
@@ -108,7 +111,7 @@ func (c *Clan) acceptMember(session *Session, msg Message) error {
 	clan, member, err := c.clans.AcceptApplication(ctx, player, applicantID)
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: %s could not accept applicant %d: %v", player.Name, applicantID, err))
-		return session.SendPlain(Message{ID: rmiAnswerAcceptFail})
+		return failWith(session, rmiAnswerAcceptFail, err)
 	}
 
 	c.logger.Info(fmt.Sprintf("clan: %s accepted %s into %q", player.Name, member.Name, clan.Name))
@@ -126,7 +129,7 @@ func (c *Clan) acceptMember(session *Session, msg Message) error {
 func (c *Clan) rejectMember(session *Session, msg Message) error {
 	player, applicantID, ok := c.actorAndID(session, msg)
 	if !ok {
-		return session.SendPlain(Message{ID: rmiAnswerRejectFail})
+		return session.SendPlain(Message{ID: rmiAnswerRejectFail, Body: appendUint32(nil, reasonBadState)})
 	}
 
 	ctx, cancel := c.context()
@@ -134,7 +137,7 @@ func (c *Clan) rejectMember(session *Session, msg Message) error {
 	clan, applicant, err := c.clans.RejectApplication(ctx, player, applicantID)
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: %s could not reject applicant %d: %v", player.Name, applicantID, err))
-		return session.SendPlain(Message{ID: rmiAnswerRejectFail})
+		return failWith(session, rmiAnswerRejectFail, err)
 	}
 
 	c.logger.Info(fmt.Sprintf("clan: %s rejected %s from %q", player.Name, applicant.Name, clan.Name))
@@ -158,7 +161,7 @@ func (c *Clan) cancelApplication(session *Session, _ Message) error {
 	clan, applicant, err := c.clans.CancelApplication(ctx, player)
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: %s could not cancel their application: %v", player.Name, err))
-		return session.SendPlain(Message{ID: rmiAnswerJoinCancelFail})
+		return failWith(session, rmiAnswerJoinCancelFail, err)
 	}
 
 	c.logger.Info(fmt.Sprintf("clan: %s withdrew their application to %q", player.Name, clan.Name))
@@ -176,7 +179,7 @@ func (c *Clan) cancelApplication(session *Session, _ Message) error {
 func (c *Clan) kickMember(session *Session, msg Message) error {
 	player, memberID, ok := c.actorAndID(session, msg)
 	if !ok {
-		return session.SendPlain(Message{ID: rmiAnswerKickOutFail})
+		return session.SendPlain(Message{ID: rmiAnswerKickOutFail, Body: appendUint32(nil, reasonBadState)})
 	}
 
 	ctx, cancel := c.context()
@@ -184,7 +187,7 @@ func (c *Clan) kickMember(session *Session, msg Message) error {
 	clan, member, err := c.clans.KickMember(ctx, player, memberID)
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: %s could not kick member %d: %v", player.Name, memberID, err))
-		return session.SendPlain(Message{ID: rmiAnswerKickOutFail})
+		return failWith(session, rmiAnswerKickOutFail, err)
 	}
 
 	c.logger.Info(fmt.Sprintf("clan: %s kicked %s out of %q", player.Name, member.Name, clan.Name))
@@ -207,7 +210,7 @@ func (c *Clan) leaveClan(session *Session, _ Message) error {
 	clan, member, err := c.clans.Leave(ctx, player)
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: %s could not leave: %v", player.Name, err))
-		return session.SendPlain(Message{ID: rmiAnswerGetOutFail})
+		return failWith(session, rmiAnswerGetOutFail, err)
 	}
 
 	c.logger.Info(fmt.Sprintf("clan: %s left %q", player.Name, clan.Name))
@@ -226,7 +229,7 @@ func (c *Clan) changePosition(session *Session, msg Message) error {
 	}
 	if len(msg.Body) < 3 {
 		c.logger.Info(fmt.Sprintf("clan: malformed change position body=%x", msg.Body))
-		return session.SendPlain(Message{ID: rmiAnswerChangePosFail})
+		return session.SendPlain(Message{ID: rmiAnswerChangePosFail, Body: appendUint32(nil, reasonBadRank)})
 	}
 	memberID := binary.LittleEndian.Uint16(msg.Body)
 	rank := msg.Body[2]
@@ -236,7 +239,7 @@ func (c *Clan) changePosition(session *Session, msg Message) error {
 	clan, member, err := c.clans.ChangePosition(ctx, player, memberID, rank)
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: %s could not set member %d to position %d: %v", player.Name, memberID, rank, err))
-		return session.SendPlain(Message{ID: rmiAnswerChangePosFail})
+		return failWith(session, rmiAnswerChangePosFail, err)
 	}
 
 	c.logger.Info(fmt.Sprintf("clan: %s set %s to position %d in %q", player.Name, member.Name, rank, clan.Name))
@@ -252,7 +255,7 @@ func (c *Clan) changePosition(session *Session, msg Message) error {
 func (c *Clan) changeMaster(session *Session, msg Message) error {
 	player, memberID, ok := c.actorAndID(session, msg)
 	if !ok {
-		return session.SendPlain(Message{ID: rmiAnswerChangeMasterNo})
+		return session.SendPlain(Message{ID: rmiAnswerChangeMasterNo, Body: appendUint32(nil, reasonBadState)})
 	}
 
 	ctx, cancel := c.context()
@@ -260,7 +263,7 @@ func (c *Clan) changeMaster(session *Session, msg Message) error {
 	clan, successor, previous, err := c.clans.ChangeMaster(ctx, player, memberID)
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: %s could not hand %q to member %d: %v", player.Name, player.ClanName, memberID, err))
-		return session.SendPlain(Message{ID: rmiAnswerChangeMasterNo})
+		return failWith(session, rmiAnswerChangeMasterNo, err)
 	}
 
 	c.logger.Info(fmt.Sprintf("clan: %s handed %q over to %s", player.Name, clan.Name, successor.Name))
@@ -293,12 +296,22 @@ func (c *Clan) announceDeparture(clan models.Clan, member models.ClanMember) {
 	c.sendTo(member.SteamID,
 		Message{ID: rmiSendClearMember},
 		Message{ID: rmiSendClearClanInfo},
+		userClearClan(member.SteamID),
 	)
 }
 
+// rmiNotifyUserClearClan (0xA075) [u16 user index] is the counterpart of
+// NotifyUserClanInfo (0xA074): it drops the clan name and mark the client
+// shows for the player, so a kicked or departed player loses the tag at once.
+const rmiNotifyUserClearClan uint16 = 0xA075
+
+func userClearClan(steamID string) Message {
+	return Message{ID: rmiNotifyUserClearClan, Body: appendUint16(nil, uint16(characterID(steamID)))}
+}
+
+// memberPositionRow is NotifyMemberPosition 0xA641: [u16 member][u8 rank].
 func memberPositionRow(member models.ClanMember) []byte {
-	body := appendUint16(nil, member.MemberID)
-	return appendUint32(body, uint32(member.Rank))
+	return append(appendUint16(nil, member.MemberID), member.Rank)
 }
 
 func (c *Clan) actorAndID(session *Session, msg Message) (models.Player, uint16, bool) {
@@ -363,7 +376,7 @@ func (c *Clan) roster(clan models.Clan) []clanMemberWire {
 
 	rows := make([]clanMemberWire, 0, len(clan.Members))
 	for _, member := range clan.Members {
-		presence := clanMemberPresence{Online: c.sessions.IsOnline(member.SteamID)}
+		presence := memberPresence(c.sessions, member.SteamID)
 		rows = append(rows, makeClanMemberWire(member, accounts[member.SteamID], presence))
 	}
 	return rows
@@ -376,7 +389,7 @@ func (c *Clan) memberWire(clan models.Clan, member models.ClanMember) clanMember
 	if err != nil {
 		c.logger.Error(fmt.Sprintf("clan: load %s of %q: %v", member.Name, clan.Name, err))
 	}
-	presence := clanMemberPresence{Online: c.sessions.IsOnline(member.SteamID)}
+	presence := memberPresence(c.sessions, member.SteamID)
 	return makeClanMemberWire(member, accounts[member.SteamID], presence)
 }
 

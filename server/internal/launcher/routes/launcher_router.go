@@ -10,8 +10,8 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-func RegisterRoutes(app *fiber.App, logger *logger.Logger, config *configuration.AppConfig, players *services.PlayerService) {
-	handler := launcherHandler.New(logger, auth.NewMock(logger), config, players)
+func RegisterRoutes(app *fiber.App, logger *logger.Logger, config *configuration.AppConfig, players *services.PlayerService, authenticator auth.Authenticator, codes *auth.LoginCodes) {
+	handler := launcherHandler.New(logger, authenticator, codes, config, players)
 
 	app.Get("/LivePatch/*", handler.PatchFile)
 

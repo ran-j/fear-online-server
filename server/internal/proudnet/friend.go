@@ -106,7 +106,7 @@ func (f *Friends) request(session *Session, msg Message) error {
 	name, _, err := ReadProudString(msg.Body, 0)
 	if err != nil {
 		f.logger.Info(fmt.Sprintf("friend: malformed request body=%x: %v", msg.Body, err))
-		return f.refuse(session, rmiAnswerFriendAskFail)
+		return f.refuse(session, rmiAnswerFriendAskFail, reasonBadState)
 	}
 
 	ctx, cancel := f.context()
@@ -114,7 +114,7 @@ func (f *Friends) request(session *Session, msg Message) error {
 	target, request, err := f.friends.Request(ctx, player.SteamID, name)
 	if err != nil {
 		f.logger.Info(fmt.Sprintf("friend: %s could not add %q: %v", player.Name, name, err))
-		return f.refuse(session, rmiAnswerFriendAskFail)
+		return failWith(session, rmiAnswerFriendAskFail, err)
 	}
 
 	f.logger.Info(fmt.Sprintf("friend: %s asked %s", player.Name, target.Name))
@@ -131,7 +131,7 @@ func (f *Friends) request(session *Session, msg Message) error {
 func (f *Friends) accept(session *Session, msg Message) error {
 	player, requestID, ok := f.actorAndID(session, msg)
 	if !ok {
-		return f.refuse(session, rmiAnswerFriendAcceptFail)
+		return f.refuse(session, rmiAnswerFriendAcceptFail, reasonBadState)
 	}
 
 	ctx, cancel := f.context()
@@ -139,7 +139,7 @@ func (f *Friends) accept(session *Session, msg Message) error {
 	mine, theirs, sender, err := f.friends.Accept(ctx, player.SteamID, requestID)
 	if err != nil {
 		f.logger.Info(fmt.Sprintf("friend: %s could not accept %d: %v", player.Name, requestID, err))
-		return f.refuse(session, rmiAnswerFriendAcceptFail)
+		return failWith(session, rmiAnswerFriendAcceptFail, err)
 	}
 
 	f.logger.Info(fmt.Sprintf("friend: %s and %s are now friends", player.Name, sender.Name))
@@ -158,14 +158,14 @@ func (f *Friends) accept(session *Session, msg Message) error {
 func (f *Friends) reject(session *Session, msg Message) error {
 	player, requestID, ok := f.actorAndID(session, msg)
 	if !ok {
-		return f.refuse(session, rmiAnswerFriendRejectFail)
+		return f.refuse(session, rmiAnswerFriendRejectFail, reasonBadState)
 	}
 
 	ctx, cancel := f.context()
 	defer cancel()
 	if _, err := f.friends.Reject(ctx, player.SteamID, requestID); err != nil {
 		f.logger.Info(fmt.Sprintf("friend: %s could not reject %d: %v", player.Name, requestID, err))
-		return f.refuse(session, rmiAnswerFriendRejectFail)
+		return failWith(session, rmiAnswerFriendRejectFail, err)
 	}
 
 	f.logger.Info(fmt.Sprintf("friend: %s turned down request %d", player.Name, requestID))
@@ -175,7 +175,7 @@ func (f *Friends) reject(session *Session, msg Message) error {
 func (f *Friends) delete(session *Session, msg Message) error {
 	player, friendID, ok := f.actorAndID(session, msg)
 	if !ok {
-		return f.refuse(session, rmiAnswerFriendDeleteFail)
+		return f.refuse(session, rmiAnswerFriendDeleteFail, reasonBadState)
 	}
 
 	ctx, cancel := f.context()
@@ -183,7 +183,7 @@ func (f *Friends) delete(session *Session, msg Message) error {
 	friend, mirrored, err := f.friends.Delete(ctx, player.SteamID, friendID)
 	if err != nil {
 		f.logger.Info(fmt.Sprintf("friend: %s could not remove %d: %v", player.Name, friendID, err))
-		return f.refuse(session, rmiAnswerFriendDeleteFail)
+		return failWith(session, rmiAnswerFriendDeleteFail, err)
 	}
 
 	f.logger.Info(fmt.Sprintf("friend: %s removed friend %d", player.Name, friendID))
@@ -199,12 +199,12 @@ func (f *Friends) delete(session *Session, msg Message) error {
 func (f *Friends) invite(session *Session, msg Message) error {
 	player, friendID, ok := f.actorAndID(session, msg)
 	if !ok {
-		return f.refuse(session, rmiAnswerFriendInviteNo)
+		return f.refuse(session, rmiAnswerFriendInviteNo, reasonBadState)
 	}
 	room := sessionRoom(session)
 	if room == nil {
 		f.logger.Info(fmt.Sprintf("friend: %s invited %d from outside a room", player.Name, friendID))
-		return f.refuse(session, rmiAnswerFriendInviteNo)
+		return f.refuse(session, rmiAnswerFriendInviteNo, reasonNotInGame)
 	}
 
 	ctx, cancel := f.context()
@@ -212,11 +212,11 @@ func (f *Friends) invite(session *Session, msg Message) error {
 	target, inviterID, err := f.friends.InviteTarget(ctx, player.SteamID, friendID)
 	if err != nil {
 		f.logger.Info(fmt.Sprintf("friend: %s could not invite %d: %v", player.Name, friendID, err))
-		return f.refuse(session, rmiAnswerFriendInviteNo)
+		return failWith(session, rmiAnswerFriendInviteNo, err)
 	}
 	if !f.sessions.IsOnline(target.SteamID) {
 		f.logger.Info(fmt.Sprintf("friend: %s invited %s, who is offline", player.Name, target.Name))
-		return f.refuse(session, rmiAnswerFriendInviteNo)
+		return f.refuse(session, rmiAnswerFriendInviteNo, reasonFriendOffline)
 	}
 
 	f.logger.Info(fmt.Sprintf("friend: %s invited %s to room %d", player.Name, target.Name, room.Number))
@@ -303,6 +303,45 @@ func (f *Friends) friendRow(friend models.Friend, account models.Player) []byte 
 	return appendFriendInfo(nil, friend, account, clan, f.sessions.Presence(friend.SteamID))
 }
 
+// PlayerRenamed replaces the cached row in each online friend's client.
+// The friendship keeps its Steam ID and the same ID on the friend's list.
+func (f *Friends) PlayerRenamed(player models.Player) {
+	if f == nil {
+		return
+	}
+	ctx, cancel := f.context()
+	defer cancel()
+	for _, friend := range player.Friends {
+		viewers := f.sessions.Sessions(friend.SteamID)
+		if len(viewers) == 0 {
+			continue
+		}
+		account, found, err := f.friends.Find(ctx, friend.SteamID)
+		if err != nil {
+			f.logger.Error(fmt.Sprintf("friend: load relationship for %s after rename: %v", player.Name, err))
+			continue
+		}
+		mirrored, ok := account.FriendEntryFor(player.SteamID)
+		if !found || !ok {
+			continue
+		}
+		remove := Message{ID: rmiSendDeleteFriend, Body: appendUint16(nil, mirrored.FriendID)}
+		update := Message{ID: rmiSendFriendInfo, Body: f.friendRow(mirrored, player)}
+		for _, viewer := range viewers {
+			if sessionInMatch(viewer) {
+				continue
+			}
+			if err := viewer.SendPlain(remove); err != nil {
+				f.logger.Error(fmt.Sprintf("friend: clear cached name for %s: %v", player.Name, err))
+				continue
+			}
+			if err := viewer.SendPlain(update); err != nil {
+				f.logger.Error(fmt.Sprintf("friend: push new name for %s: %v", player.Name, err))
+			}
+		}
+	}
+}
+
 func (f *Friends) actorAndID(session *Session, msg Message) (models.Player, uint16, bool) {
 	player, ok := resolvePlayer(session)
 	if !ok {
@@ -315,10 +354,9 @@ func (f *Friends) actorAndID(session *Session, msg Message) (models.Player, uint
 	return player, binary.LittleEndian.Uint16(msg.Body), true
 }
 
-// refuse answers a failure id. Its u32 is an error code whose enum is not
-// mapped yet
-func (f *Friends) refuse(session *Session, id uint16) error {
-	return session.SendPlain(Message{ID: id, Body: appendUint32(nil, 0)})
+// refuse answers a failure id with a Loki.strdb error code (Z_Error_<code>).
+func (f *Friends) refuse(session *Session, id uint16, reason uint32) error {
+	return session.SendPlain(Message{ID: id, Body: appendUint32(nil, reason)})
 }
 
 func (f *Friends) push(steamID string, msg Message) {

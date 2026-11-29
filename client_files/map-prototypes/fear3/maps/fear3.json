@@ -1,0 +1,29 @@
+[
+  {
+    "name": "Tarmac",
+    "key": "FEAR3_WU4_Tarmac",
+    "world": "worlds\\mp\\f3\\tarmac\\tarmac.wld",
+    "tdm": 544,
+    "ffa": 9544,
+    "ghost": 619,
+    "order": 9904
+  },
+  {
+    "name": "Lockdown",
+    "key": "FEAR3_57_Lockdown",
+    "world": "worlds\\mp\\f3\\lockdown\\lockdown.wld",
+    "tdm": 547,
+    "ffa": 9547,
+    "ghost": 620,
+    "order": 9905
+  },
+  {
+    "name": "Oil Rig",
+    "key": "FEAR3_AR_OilRig",
+    "world": "worlds\\mp\\f3\\oilrig\\oilrig.wld",
+    "tdm": 548,
+    "ffa": 9548,
+    "ghost": 621,
+    "order": 9906
+  }
+]

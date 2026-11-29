@@ -42,7 +42,7 @@ func (c *Clan) checkMark(session *Session, msg Message) error {
 	mark, _, ok := parseClanMark(msg.Body)
 	if !ok {
 		c.logger.Info(fmt.Sprintf("clan: malformed mark body=%x", msg.Body))
-		return session.SendPlain(Message{ID: rmiAnswerCheckMarkNo})
+		return session.SendPlain(Message{ID: rmiAnswerCheckMarkNo, Body: appendUint32(nil, reasonBadMark)})
 	}
 
 	ctx, cancel := c.context()
@@ -50,7 +50,7 @@ func (c *Clan) checkMark(session *Session, msg Message) error {
 	available, err := c.clans.MarkAvailable(ctx, player, mark)
 	if err != nil {
 		c.logger.Error(fmt.Sprintf("clan: check mark %v: %v", mark, err))
-		return session.SendPlain(Message{ID: rmiAnswerCheckMarkNo})
+		return failWith(session, rmiAnswerCheckMarkNo, err)
 	}
 
 	c.logger.Info(fmt.Sprintf("clan: mark %v available=%t for %s", mark, available, player.Name))
@@ -65,7 +65,7 @@ func (c *Clan) changeMark(session *Session, msg Message) error {
 	mark, markExtra, ok := parseClanMark(msg.Body)
 	if !ok {
 		c.logger.Info(fmt.Sprintf("clan: malformed mark body=%x", msg.Body))
-		return session.SendPlain(Message{ID: rmiAnswerChangeMarkNo})
+		return session.SendPlain(Message{ID: rmiAnswerChangeMarkNo, Body: appendUint32(nil, reasonBadMark)})
 	}
 	ctx, cancel := c.context()
 	defer cancel()
@@ -78,13 +78,13 @@ func (c *Clan) changeMark(session *Session, msg Message) error {
 
 	if _, owns := c.players.FindConsumable(player, services.FunctionClanMarkChange); !owns {
 		c.logger.Info(fmt.Sprintf("clan: %s has no Clan Mark Change item", player.Name))
-		return session.SendPlain(Message{ID: rmiAnswerChangeMarkNo})
+		return session.SendPlain(Message{ID: rmiAnswerChangeMarkNo, Body: appendUint32(nil, reasonNotCarrying)})
 	}
 
 	clan, err := c.clans.ChangeMark(ctx, player, mark, markExtra)
 	if err != nil {
 		c.logger.Info(fmt.Sprintf("clan: %s could not repaint %q: %v", player.Name, player.ClanName, err))
-		return session.SendPlain(Message{ID: rmiAnswerChangeMarkNo})
+		return failWith(session, rmiAnswerChangeMarkNo, err)
 	}
 
 	c.logger.Info(fmt.Sprintf("clan: %s repainted %q to %v", player.Name, clan.Name, mark))
@@ -97,11 +97,17 @@ func (c *Clan) changeMark(session *Session, msg Message) error {
 }
 
 func (c *Clan) spendMarkChange(session *Session, player models.Player) error {
+	return c.spendConsumable(session, player, services.FunctionClanMarkChange)
+}
+
+// spendConsumable uses up one item of a function (a clan ticket) and tells
+// the client how many are left.
+func (c *Clan) spendConsumable(session *Session, player models.Player, function int) error {
 	ctx, cancel := c.context()
 	defer cancel()
-	updated, spent, err := c.players.SpendConsumable(ctx, player.SteamID, services.FunctionClanMarkChange)
+	updated, spent, err := c.players.SpendConsumable(ctx, player.SteamID, function)
 	if err != nil {
-		c.logger.Error(fmt.Sprintf("clan: spend mark change for %s: %v", player.Name, err))
+		c.logger.Error(fmt.Sprintf("clan: spend item function %d for %s: %v", function, player.Name, err))
 		return nil
 	}
 	updatePlayer(session, updated)

@@ -33,6 +33,15 @@ type Catalog struct {
 	Functions map[uint32]FunctionItem
 	PartsFor  map[uint32]map[uint32]bool
 	Parts     map[uint32]CustomPart
+	Words     *WordFilter
+
+	Missions       map[uint32]Mission
+	Capsules       map[uint32]Capsule
+	CapsuleRewards map[uint32][]CapsuleReward
+	Attendance     []Attendance
+	Challenges     map[uint32]Challenge
+	ChallengeOrder []uint32
+	AiPoints       map[uint32]uint32 // PveAiInfo.csv AiIndex -> AiKillConPoint
 }
 
 // CustomPart is a row of CustomPartItem.csv: the stat deltas a part applies and
@@ -51,7 +60,7 @@ type CustomPart struct {
 // PartLinkTable.csv accepts nothing: the table is the whitelist, so an unknown
 // weapon is an unanswered question, not permission.
 func (c *Catalog) Accepts(weaponIndex, partIndex uint32) bool {
-	return c.PartsFor[weaponIndex][partIndex]
+	return c.PartsFor[c.StackIndex(weaponIndex)][c.StackIndex(partIndex)]
 }
 
 // FunctionItem is a row of FunctionItem.csv (r3.Arch01), keyed by FunctionIndex.
@@ -76,15 +85,24 @@ func (c *Catalog) FunctionType(itemIndex uint32) byte {
 	return byte(function.FunctionType)
 }
 
+const (
+	ItemGroupCharacter = 1
+	ItemGroupWeapon    = 2
+	UseTypePermanent   = 6
+)
+
 // GameItem is a row of GameItem.csv (d3.Arch01), keyed by ItemIndex. It is the
 // static definition an inventory item's ItemIndex points at.
 type GameItem struct {
-	ItemIndex     uint32
-	RecordName    string
-	EngName       string
-	HighGroup     int
-	MiddleGroup   int
-	FunctionIndex int
+	ItemIndex  uint32
+	RecordName string
+	EngName    string
+	// RepresentIndex is the item's family. For a "_Count_N" shop pack it is
+	// the "_Count_NoItem" item the client expects in the inventory.
+	RepresentIndex uint32
+	HighGroup      int
+	MiddleGroup    int
+	FunctionIndex  int
 
 	PointPrice  uint64
 	CashPrice   uint64
@@ -123,22 +141,32 @@ type GameItem struct {
 
 // MapInfo is a row of MapInfo.csv (e3.Arch01), keyed by MapIndex.
 type MapInfo struct {
-	MapIndex        uint32
-	MapMode         int
-	PlayNormal      bool
-	PlayPvE         bool
-	User            []int // room-size options (pipe-separated in the CSV)
-	UserMin         int
-	UserDefault     int
-	MapName         string
-	ModeName        string
-	Difficulty      int
-	WinRewardItem   uint32
-	LoseRewardIndex uint32
-	DrawRewardIndex uint32
+	MapIndex uint32
+	MapMode  int
+	// DisplayModeIndex is the lobby tab the map is listed under (the mode
+	// index rooms and the quick-join mode/map list use).
+	DisplayModeIndex uint8
+	PlayNormal       bool
+	PlayPvE          bool
+	User             []int // room-size options (pipe-separated in the CSV)
+	UserMin          int
+	UserDefault      int
+	RoundDefault     uint8
+	MapName          string
+	ModeName         string
+	Difficulty       int
+	WinRewardItem    uint32
+	LoseRewardIndex  uint32
+	DrawRewardIndex  uint32
 }
 
 var installedOpenMaps = map[string]bool{
+	"TAM_FullTilt":        true,
+	"FEAR2_Recess_Origin": true,
+	"FEAR2_Cockroach_DLC": true,
+	"FEAR2PO_Fathom_MP":   true,
+	// F.E.A.R. 3 maps converted by client_files/map-prototypes/fear3
+	"FEAR3_WU4_Tarmac": true, "FEAR3_57_Lockdown": true, "FEAR3_AR_OilRig": true,
 	"TAM_Rooftop": true, "TAM_Rooftop_Light": true, "TAM_Killhouse": true,
 	"TAM_Mansion": true, "TAM_Arsenal": true, "TAM_RuinCity": true,
 	"TAM_Gore_Mansion": true, "SSM_Downfall": true, "TDM_PentHouse": true,
@@ -147,6 +175,14 @@ var installedOpenMaps = map[string]bool{
 	"PVE_Runaway_E": true, "PVE_Runaway_N": true, "PVE_Runaway_H": true,
 	"PVE_Runaway02_E": true, "PVE_Runaway02_N": true, "PVE_Runaway02_H": true,
 	"Rag_Town": true, "Rag_Retake": true,
+}
+
+// ExcludeFEAR2Maps keeps imported map IDs unavailable on installations without
+// the imported worlds and their client map registry.
+func (c *Catalog) ExcludeFEAR2Maps() {
+	for _, index := range []uint32{540, 541, 542, 543, 9540, 9541, 9542, 9543, 8540, 8541, 8542, 8543, 7540, 7541, 7542, 7543} {
+		delete(c.Maps, index)
+	}
 }
 
 // TODO static value
@@ -226,6 +262,12 @@ func Load() (*Catalog, error) {
 		Parts:     make(map[uint32]CustomPart),
 	}
 
+	words, err := loadWordFilter()
+	if err != nil {
+		return nil, err
+	}
+	catalog.Words = words
+
 	if err := each("data/GameItem.csv", func(r record) {
 		item := gameItemFromRow(r)
 		catalog.Items[item.ItemIndex] = item
@@ -288,7 +330,44 @@ func Load() (*Catalog, error) {
 	}); err != nil {
 		return nil, err
 	}
+	if err := loadChallenges(catalog); err != nil {
+		return nil, err
+	}
+	if err := loadAiPoints(catalog); err != nil {
+		return nil, err
+	}
+	if err := loadProgression(catalog); err != nil {
+		return nil, err
+	}
 	return catalog, nil
+}
+
+// StackIndex is the item index an owned copy of itemIndex is kept under.
+// Shop rows ("Bottled Rage_Period_24", "Capsule Chip_Count_5",
+// "M4A1 Amazon_Permanent", ...) are purchase options; the item itself is the
+// family's unsold "_NoItem" row their RepresentIndex points at. The client
+// knows owned items only by that index: Perk.csv, PartLinkTable.csv,
+// Recipe.csv and the capsule-chip lookup in mp.gfx all list base rows, so a
+// psionic or chip kept under its shop index reads as not owned. Base rows
+// carry the same stats as their shop rows.
+func (c *Catalog) StackIndex(itemIndex uint32) uint32 {
+	if c == nil {
+		return itemIndex
+	}
+	def, ok := c.Items[itemIndex]
+	if !ok || def.RepresentIndex == 0 || def.RepresentIndex == itemIndex {
+		return itemIndex
+	}
+	base, ok := c.Items[def.RepresentIndex]
+	if !ok || base.IsSell || base.RepresentIndex != base.ItemIndex {
+		return itemIndex
+	}
+	return base.ItemIndex
+}
+
+// Stackable reports whether owned copies of itemIndex merge into one stack.
+func (c *Catalog) Stackable(itemIndex uint32) bool {
+	return c != nil && c.Items[itemIndex].IsMerge
 }
 
 func gameItemFromRow(r record) GameItem {
@@ -296,6 +375,7 @@ func gameItemFromRow(r record) GameItem {
 		ItemIndex:       r.u32("ItemIndex"),
 		RecordName:      r.str("RecordName"),
 		EngName:         r.str("EngName"),
+		RepresentIndex:  r.u32("RepresentIndex"),
 		HighGroup:       r.int("HighGroup"),
 		MiddleGroup:     r.int("MiddleGroup"),
 		FunctionIndex:   r.int("FunctionIndex"),
@@ -334,19 +414,21 @@ func gameItemFromRow(r record) GameItem {
 
 func mapInfoFromRow(r record) MapInfo {
 	return MapInfo{
-		MapIndex:        r.u32("MapIndex"),
-		MapMode:         r.int("MapMode"),
-		PlayNormal:      r.bool("PlayNormal"),
-		PlayPvE:         r.bool("PlayPve"),
-		User:            r.pipeInts("User"),
-		UserMin:         r.int("UserMin"),
-		UserDefault:     r.int("UserDefault"),
-		MapName:         r.str("MapName"),
-		ModeName:        r.str("ModeName"),
-		Difficulty:      r.int("Difficulty"),
-		WinRewardItem:   r.u32("WinRewardItem"),
-		LoseRewardIndex: r.u32("LoseRewardIndex"),
-		DrawRewardIndex: r.u32("DrawRewardIndex"),
+		MapIndex:         r.u32("MapIndex"),
+		MapMode:          r.int("MapMode"),
+		DisplayModeIndex: uint8(r.int("DisplayModeIndex")),
+		PlayNormal:       r.bool("PlayNormal"),
+		PlayPvE:          r.bool("PlayPve"),
+		User:             r.pipeInts("User"),
+		UserMin:          r.int("UserMin"),
+		UserDefault:      r.int("UserDefault"),
+		RoundDefault:     uint8(r.int("RoundDefault")),
+		MapName:          r.str("MapName"),
+		ModeName:         r.str("ModeName"),
+		Difficulty:       r.int("Difficulty"),
+		WinRewardItem:    r.u32("WinRewardItem"),
+		LoseRewardIndex:  r.u32("LoseRewardIndex"),
+		DrawRewardIndex:  r.u32("DrawRewardIndex"),
 	}
 }
 

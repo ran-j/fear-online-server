@@ -3,7 +3,9 @@ package services
 import (
 	"context"
 	"errors"
+	"sort"
 	"time"
+	"unicode/utf8"
 
 	"go-service-template/internal/models"
 	"go-service-template/internal/repositories"
@@ -69,6 +71,17 @@ func (s *ClanService) ChangeMark(ctx context.Context, actor models.Player, mark 
 
 func (s *ClanService) Search(ctx context.Context, name string) ([]models.Clan, error) {
 	return s.clans.SearchByName(ctx, name, 50)
+}
+
+// Current is the clan search page's default list: up to 50 clans, most wins
+// first.
+func (s *ClanService) Current(ctx context.Context) ([]models.Clan, error) {
+	clans, err := s.clans.SearchByName(ctx, "", 50)
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(clans, func(i, j int) bool { return clans[i].Records.Win > clans[j].Records.Win })
+	return clans, nil
 }
 
 func (s *ClanService) Find(ctx context.Context, name string) (models.Clan, bool, error) {
@@ -144,4 +157,102 @@ func (s *ClanService) Create(ctx context.Context, steamID, playerName, clanName 
 		return models.Clan{}, err
 	}
 	return clan, nil
+}
+
+// RenameMember carries a player's new name into their clan's member list and
+// into any clan they have applied to. Clans keep members' names, and the
+// client finds itself in its clan by name: a stale one locks the clan page.
+func (s *ClanService) RenameMember(ctx context.Context, player models.Player, newName string) error {
+	if player.ClanName != "" {
+		clan, found, err := s.clans.Find(ctx, player.ClanName)
+		if err != nil {
+			return err
+		}
+		if found {
+			changed := false
+			for i := range clan.Members {
+				if clan.Members[i].SteamID == player.SteamID && clan.Members[i].Name != newName {
+					clan.Members[i].Name = newName
+					changed = true
+				}
+			}
+			if changed {
+				if err := s.clans.SaveMembers(ctx, clan.Name, clan.Members); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	clan, found, err := s.clans.FindByApplicant(ctx, player.SteamID)
+	if err != nil || !found {
+		return err
+	}
+	for i := range clan.Applicants {
+		if clan.Applicants[i].SteamID == player.SteamID {
+			clan.Applicants[i].Name = newName
+		}
+	}
+	return s.clans.SaveApplicants(ctx, clan.Name, clan.Applicants)
+}
+
+// ErrClanTextTooLong: a clan notice or introduction over maxClanText runes.
+var ErrClanTextTooLong = errors.New("clan text too long")
+
+const maxClanText = 300
+
+// UpdateText sets the clan's notice (field "notice") or introduction
+// ("intro"). Only the master and managers may.
+func (s *ClanService) UpdateText(ctx context.Context, player models.Player, field, text string) (models.Clan, error) {
+	if utf8.RuneCountInString(text) > maxClanText {
+		return models.Clan{}, ErrClanTextTooLong
+	}
+	clan, member, err := s.actorClan(ctx, player)
+	if err != nil {
+		return models.Clan{}, err
+	}
+	if !models.CanReviewClanApplications(member.Rank) {
+		return models.Clan{}, ErrNotAllowed
+	}
+	if err := s.clans.SaveText(ctx, clan.Name, field, text); err != nil {
+		return models.Clan{}, err
+	}
+	if field == "notice" {
+		clan.Notice = text
+	} else {
+		clan.Intro = text
+	}
+	return clan, nil
+}
+
+// RecordMatch counts a PvP match a clan member played toward the clan's
+// record and the member's own. Clan matches proper cannot be started from
+// the stock client (its clan match senders are empty), so every PvP match a
+// member plays is a clan match.
+func (s *ClanService) RecordMatch(ctx context.Context, clanName, steamID string, add models.ClanRecord) error {
+	if clanName == "" {
+		return nil
+	}
+	return s.clans.AddRecord(ctx, clanName, steamID, add)
+}
+
+// Rank is the clan's ladder position by total wins (1 = most), the number
+// of clans, and the change since the day began (positive = climbed).
+func (s *ClanService) Rank(ctx context.Context, clan models.Clan) (uint32, uint32, int32, error) {
+	ahead, total, err := s.clans.RankByWins(ctx, clan.Records.Win)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	rank := uint32(ahead + 1)
+	state := clan.RankState
+	change, changed := state.Observe(rank, today())
+	if changed {
+		_ = s.clans.SetRankState(ctx, clan.Name, state)
+	}
+	return rank, uint32(total), change, nil
+}
+
+// today is the date as yyyymmdd (server time).
+func today() int {
+	y, m, d := time.Now().Date()
+	return y*10000 + int(m)*100 + d
 }

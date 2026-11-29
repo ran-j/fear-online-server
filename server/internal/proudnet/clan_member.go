@@ -193,3 +193,36 @@ func incrementByte(value byte) byte {
 	}
 	return value + 1
 }
+
+// memberPresence is where a clan member is right now, for the clan member
+// list: online, channel, lobby, room and whether they are in a match.
+func memberPresence(sessions *SessionRegistry, steamID string) clanMemberPresence {
+	var p clanMemberPresence
+	if sessions == nil {
+		return p
+	}
+	for _, s := range sessions.Sessions(steamID) {
+		data, ok := sessionOf(s)
+		if !ok || sessionIsDedi(s) {
+			continue
+		}
+		p.Online = true
+		if sessionInMatch(s) {
+			p.InGame = true
+			continue
+		}
+		if ch := sessionChannel(s); ch != 0 {
+			p.Channel = ch
+		}
+		data.mu.RLock()
+		lobby := data.lobby
+		data.mu.RUnlock()
+		if lobby {
+			p.Lobby = 1
+		}
+		if room := sessionRoom(s); room != nil {
+			p.Room = room.Number
+		}
+	}
+	return p
+}

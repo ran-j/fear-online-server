@@ -1,0 +1,3 @@
+LIBRARY "x3.xem"
+EXPORTS
+    x3_query @1 NONAME

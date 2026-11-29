@@ -42,8 +42,11 @@ func TestPlayerServiceLoginBySteam(t *testing.T) {
 		player, err := service.LoginBySteam(context.Background(), "55555555555555555")
 		assert.NoError(t, err)
 
-		assert.Len(t, player.Inventory, 3)
+		// Starter kit plus the free Nickname Change a default name earns.
+		assert.Len(t, player.Inventory, 4)
 		assert.Len(t, player.Loadout, 3)
+		_, hasRename := service.FindConsumable(player, services.FunctionNicknameChange)
+		assert.True(t, hasRename, "a default-named account gets a Nickname Change")
 
 		slots := map[uint8]bool{}
 		for _, equipped := range player.Loadout {
@@ -69,7 +72,7 @@ func TestPlayerServiceLoginBySteam(t *testing.T) {
 	t.Run("propagates repository errors", func(t *testing.T) {
 		service := newService(t, failingPlayerRepository{})
 
-		_, err := service.LoginBySteam(context.Background(), "76561198114269084")
+		_, err := service.LoginBySteam(context.Background(), "76561198000100001")
 
 		assert.Error(t, err)
 	})
@@ -599,4 +602,36 @@ func TestPlayerServicePartCompatibility(t *testing.T) {
 
 		assert.NoError(t, err, "a perk is not a custom part and has no link row")
 	})
+}
+
+func (failingPlayerRepository) AppendPermanentItems(context.Context, string, []models.InventoryItem) (models.Player, bool, error) {
+	return models.Player{}, false, errors.New("append failed")
+}
+
+func (failingPlayerRepository) SaveProgression(context.Context, models.Player) error {
+	return errors.New("database unavailable")
+}
+
+func (failingPlayerRepository) SetRankState(context.Context, string, models.RankState) error {
+	return errors.New("database unavailable")
+}
+
+func (failingPlayerRepository) SetSilenced(context.Context, string, bool) error {
+	return errors.New("database unavailable")
+}
+
+func (failingPlayerRepository) RankByExp(context.Context, uint64) (int64, int64, error) {
+	return 0, 0, errors.New("database unavailable")
+}
+
+func (failingPlayerRepository) SetBan(context.Context, string, *models.Ban) error {
+	return errors.New("database unavailable")
+}
+
+func (failingPlayerRepository) Banned(context.Context) ([]models.Player, error) {
+	return nil, errors.New("database unavailable")
+}
+
+func (failingPlayerRepository) LiftExpiredBan(context.Context, string, time.Time) (bool, error) {
+	return false, errors.New("database unavailable")
 }
